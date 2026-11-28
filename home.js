@@ -5122,7 +5122,7 @@ H4+'3. Package</h4>'+
 '<div id="bzfDone" style="display:none"></div>'+
 '</div></div>');
 
-let lists=null,listsBusy=false,busy=false,pkgs=[];
+let lists=null,listsBusy=false,busy=false,pkgs=[],lastRef='',lastEmail='';
 const cache={};
 const sig=(k,f)=>k+'|'+f.name+'|'+f.size+'|'+f.lastModified;
 const opts=(rows,ph,label)=>'<option value="">'+esc(ph)+'</option>'+rows.map(r=>'<option value="'+esc(r.code)+'">'+esc(label(r))+'</option>').join('');
@@ -5231,7 +5231,8 @@ async function upload(file,kind){
  return out;
 }
 
-function showDone(d){
+function showDone(d,email){
+ lastRef=String(d.ref||'');lastEmail=String(email||'');
  const instr=String(d.payment_instructions||'').trim();
  $('bzfDone').innerHTML='<h3>Application received</h3>'+
  '<p style="font-size:13.5px;margin-bottom:4px">Your reference number</p>'+
@@ -5242,6 +5243,7 @@ function showDone(d){
  H4+'How to pay</h4>'+
  (instr?'<div style="white-space:pre-wrap;font-size:14px;line-height:1.5;margin-bottom:10px">'+esc(instr)+'</div>'
        :'<p style="font-size:14px;line-height:1.5">The payment details are not shown here yet. Contact BuyQora with your reference number to get them.</p><button class="button" id="bzfContact" style="margin-bottom:10px">CONTACT BUYQORA</button>')+
+ (typeof window.bizOpenPay==='function'?'<button class="button" id="bzfPaid" style="margin-bottom:10px">I HAVE PAID</button>':'')+
  '<p style="font-size:13.5px;line-height:1.5">Your advertisement is not live yet. It goes live only after BuyQora has received your payment and checked your advertisement. Please keep your reference number.</p>'+
  '<button class="button" id="bzfDoneBtn" style="margin-top:10px">DONE</button>';
  $('bzfBody').style.display='none';
@@ -5272,7 +5274,7 @@ async function submit(){
    p_package:v('bzfPkg'),p_extra:v('bzfExtra'),p_creatives:creatives});
   if(error)throw error;
   if(!data||!data.ref)throw new Error('Your application could not be saved. Please try again.');
-  showDone(data);
+  showDone(data,v('bzfEmail'));
  }catch(e){
   showError((e&&e.message)||'Something went wrong. Please try again.');
  }
@@ -5294,6 +5296,7 @@ $('bzfDone').onclick=e=>{
  const t=e.target;if(!t||!t.id)return;
  if(t.id==='bzfCopy'){try{navigator.clipboard.writeText($('bzfRef').textContent);t.textContent='COPIED';}catch(x){}}
  else if(t.id==='bzfContact'){closeAll();resetForm();const a=document.querySelector('#legalLinks [data-l="contact"]');if(a)a.click();}
+ else if(t.id==='bzfPaid'){if(typeof window.bizOpenPay==='function')window.bizOpenPay(lastRef,lastEmail);}
  else if(t.id==='bzfDoneBtn'){closeAll();resetForm();}
 };
 
@@ -5402,4 +5405,78 @@ $('bizAdmTabs').onclick=e=>{const t=e.target&&e.target.closest?e.target.closest(
 anc.insertAdjacentHTML('afterend','<button class="button" id="bizAdmBtn" style="margin-bottom:12px;background:#00897b">📣 Business ads</button>');
 $('bizAdmBtn').onclick=()=>{$('bizAdmOverlay').classList.add('show');load();};
 }catch(e){try{console.error('Business ads admin',e);}catch(x){}}
+})();
+
+/* ==== Business Advertising Network: advertiser "I have paid" (report a bank transfer) (app piece 3) ==== */
+(function(){
+try{
+const $=id=>document.getElementById(id);
+if($('bizPayOverlay')||!$('bizAdvContact'))return;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+document.body.insertAdjacentHTML('beforeend','<div class="modal-overlay" id="bizPayOverlay"><div class="modal" id="bizPayModal" style="max-width:600px"><span class="close" id="bizPayClose">✕</span>'+
+'<div id="bzpBody"><h3>Report your payment</h3>'+
+'<p style="font-size:13.5px;line-height:1.5;margin-bottom:10px">Paid by bank transfer? Tell us here, so BuyQora can confirm your payment and then check your advertisement.</p>'+
+'<div id="bzpInstr"></div>'+
+'<label>Reference number *</label><input id="bzpRef" maxlength="40" autocapitalize="characters" placeholder="BQA-2611-XXXXXX">'+
+'<label>Email address you applied with *</label><input id="bzpEmail" type="email" maxlength="254" autocomplete="email">'+
+'<label>Name on the account you paid from, or the transaction ID *</label><input id="bzpPayer" maxlength="100">'+
+'<p class="error" id="bzpError" style="font-weight:bold;margin:8px 0"></p>'+
+'<button class="button" id="bzpSubmit">I HAVE PAID</button>'+
+'</div><div id="bzpDone" style="display:none"></div></div></div>');
+let busy=false,instrLoaded=false,back=null;
+const showError=(m,fid)=>{
+ const e=$('bzpError');e.textContent=m||'';if(!m)return;
+ try{
+  const f=fid?$(fid):null;
+  if(f&&f.parentNode&&f.parentNode.insertBefore){const lab=f.previousElementSibling;f.parentNode.insertBefore(e,(lab&&lab.tagName==='LABEL')?lab:f);}
+  else{const b=$('bzpSubmit');if(b&&b.parentNode&&b.parentNode.insertBefore)b.parentNode.insertBefore(e,b);}
+  if(e.scrollIntoView)e.scrollIntoView({block:'center',behavior:'smooth'});
+ }catch(x){}
+};
+async function loadInstr(){
+ if(instrLoaded)return;
+ try{
+  const r=await supabaseClient.rpc('biz_payment_instructions');
+  const t=r&&!r.error&&typeof r.data==='string'?r.data.trim():'';
+  if(t){$('bzpInstr').innerHTML='<p style="margin:0 0 4px"><b>Pay by bank transfer to:</b></p><div style="white-space:pre-wrap;font-size:14px;line-height:1.5;margin-bottom:12px">'+esc(t)+'</div>';instrLoaded=true;}
+ }catch(e){}
+}
+function open(ref,email,fromInfo){
+ back=fromInfo?'info':null;
+ $('bzpBody').style.display='';$('bzpDone').style.display='none';$('bzpDone').innerHTML='';
+ $('bzpRef').value=ref||'';$('bzpEmail').value=email||'';$('bzpPayer').value='';
+ showError('');
+ $('bizPayOverlay').classList.add('show');
+ const m=$('bizPayModal');if(m)m.scrollTop=0;
+ loadInstr();
+}
+const close=()=>{$('bizPayOverlay').classList.remove('show');if(back==='info')$('bizAdvOverlay').classList.add('show');back=null;};
+function done(msg){
+ $('bzpDone').innerHTML='<h3>Payment reported</h3><p style="font-size:14.5px;line-height:1.55">'+esc(msg||'Payment reported. We will confirm it and then review your advertisement.')+'</p><button class="button" id="bzpDoneBtn" style="margin-top:10px">DONE</button>';
+ $('bzpBody').style.display='none';$('bzpDone').style.display='';
+ const b=$('bzfPaid');if(b)b.style.display='none';
+}
+async function submit(){
+ if(busy)return;
+ showError('');
+ const v=id=>($(id).value||'').trim();
+ if(v('bzpRef').length<5)return showError('Enter your reference number','bzpRef');
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('bzpEmail')))return showError('Enter the email address you applied with','bzpEmail');
+ if(v('bzpPayer').length<3)return showError('Enter the name on the account you paid from, or the transaction ID (at least 3 characters)','bzpPayer');
+ busy=true;$('bzpSubmit').disabled=true;$('bzpSubmit').textContent='Please wait…';
+ try{
+  const{data,error}=await supabaseClient.rpc('biz_report_payment',{p_ref:v('bzpRef').toUpperCase(),p_email:v('bzpEmail'),p_payer_reference:v('bzpPayer')});
+  if(error)throw error;
+  if(!data||data.ok!==true)showError((data&&data.message)||'We could not record your payment. Please try again.');
+  else done(data.message);
+ }catch(e){showError((e&&e.message)||'Something went wrong. Please try again.');}
+ $('bzpSubmit').disabled=false;$('bzpSubmit').textContent='I HAVE PAID';busy=false;
+}
+$('bizPayClose').onclick=close;
+$('bzpSubmit').onclick=submit;
+$('bzpDone').onclick=e=>{if(e.target&&e.target.id==='bzpDoneBtn')close();};
+window.bizOpenPay=open;
+$('bizAdvContact').insertAdjacentHTML('beforebegin','<p style="font-size:13.5px;margin:12px 0 0"><a id="bizAdvPaidLink" style="cursor:pointer;text-decoration:underline">Already applied? Report your payment</a></p>');
+$('bizAdvPaidLink').onclick=()=>{$('bizAdvOverlay').classList.remove('show');open('','',true);};
+}catch(e){try{console.error('Business advertising payment report',e);}catch(x){}}
 })();
