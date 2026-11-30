@@ -5687,3 +5687,66 @@ const ob=$('bizAdmBtn');
 if(ob)ob.addEventListener('click',()=>{msg='';});
 }catch(e){try{console.error('Business review controls',e);}catch(x){}}
 })();
+
+/* ==== Business Advertising Network: public display of live business ads on Home (public piece 3) ==== */
+(function(){
+try{
+if(document.getElementById('bizHomeAds'))return;
+const anchor=document.getElementById('bqAds')||document.querySelector('.bq-chips');
+if(!anchor||typeof supabaseClient==='undefined')return;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const PLACE='home_feature';
+const fileUrl=p=>SUPABASE_URL+'/storage/v1/object/public/biz-ad-creatives/'+encodeURI(p);
+const safe=u=>/^https?:\/\//i.test(String(u||''))?String(u):'';
+anchor.insertAdjacentHTML('afterend','<div id="bizHomeAds" style="display:none;margin:0 12px 12px"></div>');
+const box=document.getElementById('bizHomeAds');
+let ads=[],cur=0,timer=null;
+function vid(){
+ try{let v=localStorage.getItem('bq_vid');if(!v){v='v'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('bq_vid',v);}return v;}catch(e){return null;}
+}
+function track(fn,a){
+ try{
+  supabaseClient.rpc(fn,{p_campaign:a.id,p_placement:PLACE,p_visitor:vid()}).then(()=>{},()=>{});
+ }catch(e){}
+}
+function draw(){
+ clearInterval(timer);
+ if(!ads.length){box.style.display='none';box.innerHTML='';return;}
+ cur=((cur%ads.length)+ads.length)%ads.length;
+ const a=ads[cur];
+ const media=a.video_path
+  ?'<video data-open="1" src="'+esc(fileUrl(a.video_path))+'" '+(a.image_path?'poster="'+esc(fileUrl(a.image_path))+'" ':'')+'muted autoplay loop playsinline style="width:100%;max-height:260px;object-fit:cover;display:block;background:#222"></video>'
+  :(a.image_path?'<img data-open="1" src="'+esc(fileUrl(a.image_path))+'" alt="'+esc(a.title||'')+'" style="width:100%;max-height:260px;object-fit:cover;display:block;background:#222">':'');
+ box.innerHTML='<div style="border:1px solid #3a4452;border-radius:12px;overflow:hidden;position:relative;background:rgba(255,255,255,.04)">'+
+  '<span style="position:absolute;top:6px;left:6px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:2px 7px;border-radius:999px;z-index:1">Sponsored</span>'+
+  media+
+  '<div style="padding:10px 12px">'+
+  (a.title?'<div style="font-weight:bold;font-size:15px">'+esc(a.title)+'</div>':'')+
+  (a.business?'<div style="font-size:12.5px;opacity:.75;margin-top:1px">'+esc(a.business)+'</div>':'')+
+  (a.description?'<div style="font-size:13.5px;margin-top:6px">'+esc(a.description)+'</div>':'')+
+  (safe(a.destination)?'<button class="button" data-open="1" style="width:auto;margin:8px 0 0">'+esc(a.cta||'Learn more')+'</button>':'')+
+  '</div></div>';
+ box.style.display='';
+ try{const k='bqbiz'+a.id;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');track('biz_track_impression',a);}}catch(e){track('biz_track_impression',a);}
+ try{box.querySelectorAll('video').forEach(v=>{v.muted=true;v.play().catch(()=>{});});}catch(e){}
+ if(ads.length>1)timer=setInterval(()=>{cur++;draw();},7000);
+}
+box.onclick=e=>{
+ const t=e.target&&e.target.closest?e.target.closest('[data-open]'):null;
+ if(!t)return;
+ const a=ads[cur];if(!a)return;
+ const u=safe(a.destination);if(!u)return;
+ track('biz_track_click',a);
+ window.open(u,'_blank','noopener');
+};
+async function load(){
+ try{
+  const r=await supabaseClient.rpc('biz_get_ads',{p_placement:PLACE,p_limit:3,p_visitor:vid(),p_exclude:[]});
+  if(r.error)throw r.error;
+  ads=Array.isArray(r.data)?r.data.filter(a=>a&&a.id&&(a.image_path||a.video_path||a.title)):[];
+ }catch(e){ads=[];}
+ cur=0;draw();
+}
+load();
+}catch(e){try{console.error('Business ads on Home',e);}catch(x){}}
+})();
