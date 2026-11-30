@@ -5525,3 +5525,76 @@ window.loadAdminReports=function(){
 };
 }catch(e){try{console.error('Business payments waiting box',e);}catch(x){}}
 })();
+
+/* ==== Business Advertising Network: admin "Confirm payment / Reject payment" (admin piece 2) ==== */
+(function(){
+try{
+const $=id=>document.getElementById(id);
+if($('bizPayActBox'))return;
+const list=$('bizAdmList');
+if(!list||!list.parentNode)return;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const naira=n=>'₦'+Number(n||0).toLocaleString('en-NG');
+list.insertAdjacentHTML('beforebegin','<div id="bizPayActBox" style="display:none;border:1px solid #ff9800;background:rgba(255,152,0,.12);border-radius:12px;padding:12px;margin:0 0 14px"></div>');
+const box=$('bizPayActBox');
+let rows=[],busy=false,acting=false,msg='';
+function draw(){
+ if(!rows.length&&!msg){box.style.display='none';box.innerHTML='';return;}
+ box.style.display='';
+ box.innerHTML='<div style="font-weight:bold;font-size:15px">💼 Payments waiting for you ('+rows.length+')</div>'+
+  (msg?'<div style="font-size:13.5px;font-weight:bold;margin-top:6px">'+esc(msg)+'</div>':'')+
+  rows.map(p=>'<div style="margin-top:10px;padding-top:8px;border-top:1px solid #3a4452">'+
+   '<div style="font-size:14px"><b>'+esc((p.campaign&&p.campaign.ref)||'Business ad')+'</b> · '+naira(p.amount)+(p.payer_reference?' · from: '+esc(p.payer_reference):'')+'</div>'+
+   '<div style="display:flex;gap:8px;margin-top:6px">'+
+   '<button class="button" data-act="ok" data-id="'+esc(p.id)+'" style="width:auto;margin:0;background:#2e7d32">Confirm payment</button>'+
+   '<button class="button" data-act="no" data-id="'+esc(p.id)+'" style="width:auto;margin:0;background:#c0392b">Reject payment</button></div></div>').join('');
+}
+async function refresh(){
+ if(busy)return;busy=true;
+ try{
+  let r=await supabaseClient.from('biz_payments').select('id,amount,payer_reference,created_at,campaign:biz_campaigns(ref)').eq('status','submitted').order('created_at',{ascending:false}).limit(50);
+  if(r.error)r=await supabaseClient.from('biz_payments').select('id,amount,payer_reference,created_at').eq('status','submitted').order('created_at',{ascending:false}).limit(50);
+  if(r.error)throw r.error;
+  rows=r.data||[];
+ }catch(e){rows=[];}
+ busy=false;draw();
+}
+async function act(kind,id){
+ if(acting)return;
+ const p=rows.find(x=>String(x.id)===String(id));if(!p)return;
+ const ref=(p.campaign&&p.campaign.ref)||'this payment';
+ let reason='';
+ if(kind==='ok'){if(!confirm('Confirm that BuyQora received '+naira(p.amount)+' for '+ref+'?'))return;}
+ else{
+  const t=prompt('Why is this payment rejected? The reason is saved.');
+  if(t===null)return;reason=String(t).trim();
+  if(reason.length<3){alert('Please write a short reason.');return;}
+ }
+ acting=true;msg='Please wait…';draw();
+ try{
+  const r=kind==='ok'
+   ?await supabaseClient.rpc('biz_admin_verify_payment',{p_payment:id})
+   :await supabaseClient.rpc('biz_admin_reject_payment',{p_payment:id,p_reason:reason});
+  if(r.error)throw r.error;
+  const d=r.data;
+  if(d&&d.ok===false)msg=d.message||'This could not be done.';
+  else msg=(d&&d.message)||(kind==='ok'?'Payment confirmed.':'Payment rejected.');
+ }catch(e){msg='Could not do it: '+((e&&e.message)||'try again');}
+ acting=false;
+ await refresh();
+ try{const b=$('bizAdmRefresh');if(b)b.click();}catch(e){}
+ try{if(typeof window.loadAdminReports==='function')window.loadAdminReports();}catch(e){}
+}
+box.onclick=e=>{
+ const b=e.target&&e.target.closest?e.target.closest('[data-act]'):null;
+ if(!b)return;
+ act(b.getAttribute('data-act'),b.getAttribute('data-id'));
+};
+let timer=null;
+try{
+ new MutationObserver(()=>{clearTimeout(timer);timer=setTimeout(refresh,250);}).observe(list,{childList:true});
+}catch(e){}
+const ob=$('bizAdmBtn');
+if(ob)ob.addEventListener('click',()=>{msg='';});
+}catch(e){try{console.error('Business payment confirm',e);}catch(x){}}
+})();
