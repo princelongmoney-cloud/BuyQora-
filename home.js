@@ -5598,3 +5598,92 @@ const ob=$('bizAdmBtn');
 if(ob)ob.addEventListener('click',()=>{msg='';});
 }catch(e){try{console.error('Business payment confirm',e);}catch(x){}}
 })();
+
+/* ==== Business Advertising Network: admin review + running ads controls (admin piece 3) ==== */
+(function(){
+try{
+const $=id=>document.getElementById(id);
+if($('bizReviewBox'))return;
+const list=$('bizAdmList');
+if(!list||!list.parentNode)return;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+list.insertAdjacentHTML('beforebegin','<div id="bizReviewBox" style="display:none;border:1px solid #3a4452;background:rgba(255,255,255,.04);border-radius:12px;padding:12px;margin:0 0 14px"></div>');
+const box=$('bizReviewBox');
+let items=[],busy=false,acting=false,msg='';
+const nm=c=>String(c.ref||'Business ad')+(c.business_name||c.business||c.company_name||c.name?' · '+(c.business_name||c.business||c.company_name||c.name):'');
+const btn=(act,id,label,bg)=>'<button class="button" data-act="'+act+'" data-id="'+esc(id)+'" style="width:auto;margin:0;background:'+bg+'">'+label+'</button>';
+function draw(){
+ const rev=items.filter(c=>c.status==='pending_review');
+ const run=items.filter(c=>c.status==='active'||c.status==='paused');
+ if(!rev.length&&!run.length&&!msg){box.style.display='none';box.innerHTML='';return;}
+ let h='';
+ if(msg)h+='<div style="font-size:13.5px;font-weight:bold;margin-bottom:8px">'+esc(msg)+'</div>';
+ if(rev.length){
+  h+='<div style="font-weight:bold;font-size:15px">📝 Ads waiting for your review ('+rev.length+')</div>'+
+   rev.map(c=>'<div style="margin-top:10px;padding-top:8px;border-top:1px solid #3a4452"><div style="font-size:14px"><b>'+esc(nm(c))+'</b></div>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">'+btn('approve',c.id,'Approve','#2e7d32')+btn('corrections',c.id,'Ask for corrections','#ef6c00')+btn('reject',c.id,'Reject','#c0392b')+'</div></div>').join('');
+ }
+ if(run.length){
+  h+='<div style="font-weight:bold;font-size:15px;margin-top:'+(rev.length?'14':'0')+'px">📺 Running ads ('+run.length+')</div>'+
+   run.map(c=>'<div style="margin-top:10px;padding-top:8px;border-top:1px solid #3a4452"><div style="font-size:14px"><b>'+esc(nm(c))+'</b> · '+(c.status==='paused'?'paused':'live')+'</div>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">'+(c.status==='paused'?btn('resume',c.id,'Resume','#2e7d32'):btn('pause',c.id,'Pause','#ef6c00'))+btn('extend',c.id,'Extend days','#1565c0')+btn('expire',c.id,'End now','#c0392b')+'</div></div>').join('');
+ }
+ box.style.display='';box.innerHTML=h;
+}
+async function refresh(){
+ if(busy)return;busy=true;
+ try{
+  const r=await supabaseClient.from('biz_campaigns').select('*').in('status',['pending_review','active','paused']).limit(60);
+  if(r.error)throw r.error;
+  items=r.data||[];
+ }catch(e){items=[];}
+ busy=false;draw();
+}
+async function act(kind,id){
+ if(acting)return;
+ const c=items.find(x=>String(x.id)===String(id));if(!c)return;
+ const label=nm(c);
+ let fn,args;
+ if(kind==='approve'){
+  if(!confirm('Approve '+label+' and start it now?'))return;
+  fn='biz_admin_review';args={p_campaign:id,p_decision:'approve',p_reason:null,p_start:null};
+ }else if(kind==='corrections'||kind==='reject'){
+  const t=prompt(kind==='reject'?'Why is this ad rejected? The advertiser will see this.':'What must the advertiser correct? The advertiser will see this.');
+  if(t===null)return;const reason=String(t).trim();
+  if(reason.length<3){alert('Please write a short reason.');return;}
+  fn='biz_admin_review';args={p_campaign:id,p_decision:kind,p_reason:reason,p_start:null};
+ }else if(kind==='extend'){
+  const t=prompt('Add how many days to '+label+'?');
+  if(t===null)return;const n=parseInt(String(t).trim(),10);
+  if(!(n>0&&n<=365)){alert('Please type a number of days from 1 to 365.');return;}
+  fn='biz_admin_set_status';args={p_campaign:id,p_action:'extend',p_reason:null,p_days:n};
+ }else if(kind==='pause'||kind==='resume'){
+  if(!confirm((kind==='pause'?'Pause ':'Resume ')+label+'?'))return;
+  fn='biz_admin_set_status';args={p_campaign:id,p_action:kind,p_reason:null,p_days:null};
+ }else if(kind==='expire'){
+  if(!confirm('End '+label+' now? It will stop showing.'))return;
+  fn='biz_admin_set_status';args={p_campaign:id,p_action:'expire',p_reason:null,p_days:null};
+ }else return;
+ acting=true;msg='Please wait…';draw();
+ try{
+  const r=await supabaseClient.rpc(fn,args);
+  if(r.error)throw r.error;
+  const d=r.data;
+  if(d&&d.ok===false)msg=d.message||d.error||'This could not be done.';
+  else msg=(d&&d.message)||'Done.';
+ }catch(e){msg='Could not do it: '+((e&&e.message)||'try again');}
+ acting=false;
+ await refresh();
+ try{const b=$('bizAdmRefresh');if(b)b.click();}catch(e){}
+}
+box.onclick=e=>{
+ const b=e.target&&e.target.closest?e.target.closest('[data-act]'):null;
+ if(!b)return;
+ act(b.getAttribute('data-act'),b.getAttribute('data-id'));
+};
+let timer=null;
+try{new MutationObserver(()=>{clearTimeout(timer);timer=setTimeout(refresh,300);}).observe(list,{childList:true});}catch(e){}
+const ob=$('bizAdmBtn');
+if(ob)ob.addEventListener('click',()=>{msg='';});
+}catch(e){try{console.error('Business review controls',e);}catch(x){}}
+})();
