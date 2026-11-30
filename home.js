@@ -5480,3 +5480,48 @@ $('bizAdvContact').insertAdjacentHTML('beforebegin','<p style="font-size:13.5px;
 $('bizAdvPaidLink').onclick=()=>{$('bizAdvOverlay').classList.remove('show');open('','',true);};
 }catch(e){try{console.error('Business advertising payment report',e);}catch(x){}}
 })();
+
+/* ==== Business Advertising Network: "Business payments waiting" box in Admin — Reports + count on the Business ads button (app piece 4) ==== */
+(function(){
+try{
+const $=id=>document.getElementById(id);
+if($('bizPayWaitBox'))return;
+const list=$('adminReportsList');
+if(!list||!list.parentNode||typeof window.loadAdminReports!=='function')return;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const naira=n=>'₦'+Number(n||0).toLocaleString('en-NG');
+list.insertAdjacentHTML('beforebegin','<div id="bizPayWaitBox" style="display:none;border:1px solid #ff9800;background:rgba(255,152,0,.12);border-radius:12px;padding:12px;margin:0 0 14px;cursor:pointer"></div>');
+const box=$('bizPayWaitBox');
+let busy=false;
+function setBadge(n){
+ const b=$('bizAdmBtn');if(!b)return;
+ b.innerHTML='📣 Business ads'+(n>0?' <span style="display:inline-block;min-width:22px;padding:1px 7px;border-radius:12px;background:#ff9800;color:#fff;font-size:13px;font-weight:bold">'+n+'</span>':'');
+}
+async function loadBox(){
+ if(busy)return;busy=true;
+ try{
+  let r=await supabaseClient.from('biz_payments').select('id,amount,payer_reference,created_at,campaign:biz_campaigns(ref)').eq('status','submitted').order('created_at',{ascending:false}).limit(50);
+  if(r.error)r=await supabaseClient.from('biz_payments').select('id,amount,payer_reference,created_at').eq('status','submitted').order('created_at',{ascending:false}).limit(50);
+  if(r.error)throw r.error;
+  const rows=r.data||[];
+  setBadge(rows.length);
+  if(!rows.length){box.style.display='none';box.innerHTML='';}
+  else{
+   box.innerHTML='<div style="font-weight:bold;font-size:15px">💼 Business payments waiting ('+rows.length+')</div>'+
+    rows.slice(0,5).map(p=>'<div style="font-size:13.5px;margin-top:5px">'+esc((p.campaign&&p.campaign.ref)||'Business ad')+' · '+naira(p.amount)+(p.payer_reference?' · from: '+esc(p.payer_reference):'')+'</div>').join('')+
+    (rows.length>5?'<div style="font-size:13.5px;margin-top:5px">and '+(rows.length-5)+' more</div>':'')+
+    '<div style="font-size:13px;margin-top:8px;text-decoration:underline">Tap here to open Business ads</div>';
+   box.style.display='';
+  }
+ }catch(e){box.style.display='none';}
+ busy=false;
+}
+box.onclick=()=>{const b=$('bizAdmBtn');if(b)b.click();};
+const orig=window.loadAdminReports;
+window.loadAdminReports=function(){
+ const p=orig.apply(this,arguments);
+ try{loadBox();}catch(e){}
+ return p;
+};
+}catch(e){try{console.error('Business payments waiting box',e);}catch(x){}}
+})();
