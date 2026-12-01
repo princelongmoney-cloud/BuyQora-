@@ -5750,3 +5750,60 @@ async function load(){
 load();
 }catch(e){try{console.error('Business ads on Home',e);}catch(x){}}
 })();
+
+/* ==== Business Advertising Network: ads above the marketplace listings and in the desktop side column (public piece 4) ==== */
+(function(){
+try{
+if(document.getElementById('bizTopAds'))return;
+const prod=document.getElementById('products');
+if(!prod||!prod.parentNode||typeof supabaseClient==='undefined')return;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const fileUrl=p=>SUPABASE_URL+'/storage/v1/object/public/biz-ad-creatives/'+encodeURI(p);
+const safe=u=>/^https?:\/\//i.test(String(u||''))?String(u):'';
+function vid(){try{let v=localStorage.getItem('bq_vid');if(!v){v='v'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('bq_vid',v);}return v;}catch(e){return null;}}
+const st=document.createElement('style');
+st.textContent='#bizSideAds{display:none}@media(min-width:1100px){#bizSideAds.on{display:block;position:fixed;right:16px;top:120px;width:260px;z-index:20}}';
+document.head.appendChild(st);
+prod.insertAdjacentHTML('beforebegin','<div id="bizTopAds" style="display:none;margin:0 12px 12px"></div>');
+document.body.insertAdjacentHTML('beforeend','<div id="bizSideAds"></div>');
+function mount(el,place,maxH,isSide){
+ let ads=[],cur=0,timer=null;
+ function track(fn,a){try{supabaseClient.rpc(fn,{p_campaign:a.id,p_placement:place,p_visitor:vid()}).then(()=>{},()=>{});}catch(e){}}
+ function show(on){if(isSide){el.classList.toggle('on',on);}else{el.style.display=on?'':'none';}}
+ function draw(){
+  clearInterval(timer);
+  if(!ads.length){show(false);el.innerHTML='';return;}
+  cur=((cur%ads.length)+ads.length)%ads.length;
+  const a=ads[cur];
+  const media=a.video_path
+   ?'<video data-open="1" src="'+esc(fileUrl(a.video_path))+'" '+(a.image_path?'poster="'+esc(fileUrl(a.image_path))+'" ':'')+'muted autoplay loop playsinline style="width:100%;max-height:'+maxH+'px;object-fit:cover;display:block;background:#222"></video>'
+   :(a.image_path?'<img data-open="1" src="'+esc(fileUrl(a.image_path))+'" alt="'+esc(a.title||'')+'" style="width:100%;max-height:'+maxH+'px;object-fit:cover;display:block;background:#222">':'');
+  el.innerHTML='<div style="border:1px solid #3a4452;border-radius:12px;overflow:hidden;position:relative;background:#1b2028">'+
+   '<span style="position:absolute;top:6px;left:6px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:2px 7px;border-radius:999px;z-index:1">Sponsored</span>'+media+
+   '<div style="padding:10px 12px">'+(a.title?'<div style="font-weight:bold;font-size:15px">'+esc(a.title)+'</div>':'')+
+   (a.business?'<div style="font-size:12.5px;opacity:.75;margin-top:1px">'+esc(a.business)+'</div>':'')+
+   (safe(a.destination)?'<button class="button" data-open="1" style="width:auto;margin:8px 0 0">'+esc(a.cta||'Learn more')+'</button>':'')+
+   '</div></div>';
+  show(true);
+  try{const k='bqbiz'+place+a.id;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');track('biz_track_impression',a);}}catch(e){track('biz_track_impression',a);}
+  try{el.querySelectorAll('video').forEach(v=>{v.muted=true;v.play().catch(()=>{});});}catch(e){}
+  if(ads.length>1)timer=setInterval(()=>{cur++;draw();},7000);
+ }
+ el.onclick=e=>{
+  const t=e.target&&e.target.closest?e.target.closest('[data-open]'):null;
+  if(!t)return;const a=ads[cur];if(!a)return;const u=safe(a.destination);if(!u)return;
+  track('biz_track_click',a);window.open(u,'_blank','noopener');
+ };
+ (async()=>{
+  try{
+   const r=await supabaseClient.rpc('biz_get_ads',{p_placement:place,p_limit:3,p_visitor:vid(),p_exclude:[]});
+   if(r.error)throw r.error;
+   ads=Array.isArray(r.data)?r.data.filter(a=>a&&a.id&&(a.image_path||a.video_path||a.title)):[];
+  }catch(e){ads=[];}
+  cur=0;draw();
+ })();
+}
+mount(document.getElementById('bizTopAds'),'above_listings',200,false);
+mount(document.getElementById('bizSideAds'),'sidebar_desktop',180,true);
+}catch(e){try{console.error('Business ads above listings',e);}catch(x){}}
+})();
