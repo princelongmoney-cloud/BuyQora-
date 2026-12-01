@@ -5889,3 +5889,31 @@ if(typeof prevR==='function'){
 }
 }catch(e){try{console.error('Business ads inline',e);}catch(x){}}
 })();
+
+/* ==== BuyQora homepage redesign, STAGE A: premium header, logo and search bar (look only) ==== */
+/* To switch this look off, change true to false on the next line. Nothing else depends on this block. */
+(function(){
+try{
+const PREMIUM_HEADER_ON=true;
+if(!PREMIUM_HEADER_ON||document.getElementById('bqPremiumA'))return;
+if(!document.getElementById('bq'))return;
+const css=document.createElement('style');css.id='bqPremiumA';
+const P='html body #bq ';
+css.textContent=[
+ P+'.bq-top{background:linear-gradient(165deg,#064d29 0%,#0b6b3a 55%,#12894c 100%)!important;border-radius:0 0 26px 26px!important;box-shadow:0 10px 24px rgba(4,36,20,.38),inset 0 -2px 0 rgba(217,184,106,.7)!important;position:relative;overflow:hidden}',
+ P+'.bq-top::before{content:"";position:absolute;right:-70px;top:-80px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(217,184,106,.24) 0%,rgba(217,184,106,0) 70%);pointer-events:none}',
+ P+'.bq-top>*{position:relative;z-index:1}',
+ P+'.bq-mark{background:linear-gradient(145deg,#ff8a2a,#ff6b00)!important;border-radius:13px!important;box-shadow:0 0 0 2px rgba(217,184,106,.75),0 4px 10px rgba(0,0,0,.3)!important}',
+ P+'.bq-word{letter-spacing:.5px!important;text-shadow:0 1px 2px rgba(0,0,0,.28)}',
+ P+'.bq-word small{color:#efe0b0!important;letter-spacing:.35px!important}',
+ P+'#bqBell{position:relative!important;display:inline-flex!important;align-items:center;justify-content:center;width:44px!important;height:44px!important;padding:0!important;border-radius:50%!important;background:rgba(255,255,255,.14)!important;border:1px solid rgba(217,184,106,.6)!important;box-shadow:0 2px 8px rgba(0,0,0,.22)!important}',
+ P+'.bq-top h2{color:#f8f1dc!important;font-size:22px!important;font-weight:800!important;letter-spacing:.2px!important;text-shadow:0 1px 2px rgba(0,0,0,.25)}',
+ P+'.bq-search select{background:rgba(3,32,18,.66)!important;color:#fff!important;border:1px solid rgba(217,184,106,.6)!important;border-radius:16px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 3px 10px rgba(0,0,0,.2)!important}',
+ P+'.bq-search .bq-input{background:rgba(3,32,18,.66)!important;border:1px solid rgba(217,184,106,.6)!important;border-radius:16px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 3px 10px rgba(0,0,0,.2)!important}',
+ P+'.bq-search .bq-input input{background:transparent!important;border:0!important;box-shadow:none!important;outline:none!important;color:#fff!important}',
+ P+'.bq-search .bq-input input::placeholder{color:rgba(255,255,255,.72)!important}',
+ P+'.bq-search select:focus,'+P+'.bq-search .bq-input:focus-within{border-color:#d9b86a!important;box-shadow:0 0 0 3px rgba(217,184,106,.3)!important}'
+].join('\n');
+document.head.appendChild(css);
+}catch(e){try{console.error('Premium header',e);}catch(x){}}
+})();
