@@ -5917,3 +5917,26 @@ css.textContent=[
 document.head.appendChild(css);
 }catch(e){try{console.error('Premium header',e);}catch(x){}}
 })();
+
+/* ==== BuyQora homepage redesign, STAGE E: compact, premium Sponsored ad cards (look only) ==== */
+/* To switch this look off, change true to false on the next line. The ads themselves (what they show, count and open) are not changed. */
+(function(){
+try{
+const COMPACT_ADS_ON=true;
+if(!COMPACT_ADS_ON||document.getElementById('bqPremiumE'))return;
+const css=document.createElement('style');css.id='bqPremiumE';
+const T=['html body #bizHomeAds','html body #bizTopAds','html body .bizInline'];
+const j=(tail)=>T.map(t=>t+tail).join(',');
+css.textContent=[
+ j(' > div')+'{display:flex!important;align-items:stretch;min-height:108px;border-radius:16px!important;background:linear-gradient(180deg,#1c2622,#161d1a)!important;border:1px solid rgba(217,184,106,.38)!important;box-shadow:0 4px 14px rgba(0,0,0,.28)!important}',
+ j(' > div > img')+','+j(' > div > video')+'{width:112px!important;min-width:112px!important;height:auto!important;min-height:108px;max-height:none!important;object-fit:cover!important;flex:none}',
+ j(' > div > div')+'{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:10px 12px!important}',
+ j(' > div > div > div:first-child')+'{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25}',
+ j(' > div > div > .button')+'{padding:7px 16px!important;min-height:0!important;font-size:14px!important;border-radius:10px!important;margin:7px 0 0!important;align-self:flex-start}',
+ j(' > div > span')+'{top:5px!important;left:5px!important;font-size:9px!important;padding:1px 6px!important}',
+ 'html body #bizHomeAds,html body #bizTopAds{margin-bottom:10px!important}',
+ 'html body #bizDetailAd img,html body #bizDetailAd video{max-height:150px!important}'
+].join('\n');
+document.head.appendChild(css);
+}catch(e){try{console.error('Compact ads',e);}catch(x){}}
+})();
