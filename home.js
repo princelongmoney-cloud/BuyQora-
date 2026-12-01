@@ -5807,3 +5807,85 @@ mount(document.getElementById('bizTopAds'),'above_listings',200,false);
 mount(document.getElementById('bizSideAds'),'sidebar_desktop',180,true);
 }catch(e){try{console.error('Business ads above listings',e);}catch(x){}}
 })();
+
+/* ==== Business Advertising Network: ads on the listing page and between listing cards (public piece 5) ==== */
+(function(){
+try{
+if(window.__bizInlineAds)return;window.__bizInlineAds=1;
+if(typeof supabaseClient==='undefined')return;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const fileUrl=p=>SUPABASE_URL+'/storage/v1/object/public/biz-ad-creatives/'+encodeURI(p);
+const safe=u=>/^https?:\/\//i.test(String(u||''))?String(u):'';
+function vid(){try{let v=localStorage.getItem('bq_vid');if(!v){v='v'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('bq_vid',v);}return v;}catch(e){return null;}}
+function track(fn,a,place){try{supabaseClient.rpc(fn,{p_campaign:a.id,p_placement:place,p_visitor:vid()}).then(()=>{},()=>{});}catch(e){}}
+function card(a,maxH){
+ const media=a.video_path
+  ?'<video data-open="1" src="'+esc(fileUrl(a.video_path))+'" '+(a.image_path?'poster="'+esc(fileUrl(a.image_path))+'" ':'')+'muted autoplay loop playsinline style="width:100%;max-height:'+maxH+'px;object-fit:cover;display:block;background:#222"></video>'
+  :(a.image_path?'<img data-open="1" src="'+esc(fileUrl(a.image_path))+'" alt="'+esc(a.title||'')+'" style="width:100%;max-height:'+maxH+'px;object-fit:cover;display:block;background:#222">':'');
+ return '<div style="border:1px solid #3a4452;border-radius:12px;overflow:hidden;position:relative;background:#1b2028;color:#eee">'+
+  '<span style="position:absolute;top:6px;left:6px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:2px 7px;border-radius:999px;z-index:1">Sponsored</span>'+media+
+  '<div style="padding:10px 12px">'+(a.title?'<div style="font-weight:bold;font-size:15px">'+esc(a.title)+'</div>':'')+
+  (a.business?'<div style="font-size:12.5px;opacity:.75;margin-top:1px">'+esc(a.business)+'</div>':'')+
+  (safe(a.destination)?'<button class="button" data-open="1" style="width:auto;margin:8px 0 0">'+esc(a.cta||'Learn more')+'</button>':'')+
+  '</div></div>';
+}
+function fill(el,a,place,maxH){
+ el.innerHTML=card(a,maxH);el.style.display='';
+ try{el.querySelectorAll('video').forEach(v=>{v.muted=true;v.play().catch(()=>{});});}catch(e){}
+ el.onclick=e=>{
+  const t=e.target&&e.target.closest?e.target.closest('[data-open]'):null;
+  if(!t)return;const u=safe(a.destination);if(!u)return;
+  e.stopPropagation();
+  track('biz_track_click',a,place);window.open(u,'_blank','noopener');
+ };
+}
+async function getAds(place,limit){
+ try{
+  const r=await supabaseClient.rpc('biz_get_ads',{p_placement:place,p_limit:limit,p_visitor:vid(),p_exclude:[]});
+  if(r.error)throw r.error;
+  return Array.isArray(r.data)?r.data.filter(a=>a&&a.id&&(a.image_path||a.video_path||a.title)):[];
+ }catch(e){return [];}
+}
+/* 1) listing page: one ad inside the opened listing, above the Contact seller button */
+const dc=$('detailContent');
+if(dc){
+ new MutationObserver(()=>{
+  if(dc.querySelector('#bizDetailAd'))return;
+  const holder=document.createElement('div');
+  holder.id='bizDetailAd';holder.style.cssText='display:none;margin:14px 0';
+  const btn=dc.querySelector('#contactSellerBtn');
+  if(btn&&btn.parentNode)btn.parentNode.insertBefore(holder,btn);else dc.appendChild(holder);
+  getAds('listing_page',1).then(ads=>{
+   if(!ads.length||!holder.isConnected)return;
+   fill(holder,ads[0],'listing_page',220);
+   track('biz_track_impression',ads[0],'listing_page');
+  });
+ }).observe(dc,{childList:true});
+}
+/* 2) between listing cards: one full-width ad after the 4th card */
+let inl=[],used=0,loaded=false;
+getAds('mobile_inline',3).then(a=>{inl=a;loaded=true;try{place();}catch(e){}});
+function place(){
+ const grid=$('productGrid');if(!grid||!inl.length)return;
+ grid.querySelectorAll('.bizInline').forEach(x=>x.remove());
+ const cards=grid.querySelectorAll('.product');
+ if(cards.length<2)return;
+ const at=cards[Math.min(3,cards.length-1)];
+ const a=inl[used%inl.length];
+ const el=document.createElement('div');
+ el.className='bizInline';el.style.cssText='grid-column:1/-1;width:100%;box-sizing:border-box;margin:2px 0';
+ fill(el,a,'mobile_inline',200);
+ at.after(el);
+ try{const k='bqbizmobile_inline'+a.id;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');track('biz_track_impression',a,'mobile_inline');}}catch(e){track('biz_track_impression',a,'mobile_inline');}
+}
+const prevR=window.renderListings;
+if(typeof prevR==='function'){
+ window.renderListings=function(){
+  const r=prevR.apply(this,arguments);
+  try{if(loaded)place();}catch(e){}
+  return r;
+ };
+}
+}catch(e){try{console.error('Business ads inline',e);}catch(x){}}
+})();
