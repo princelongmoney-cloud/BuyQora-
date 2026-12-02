@@ -5928,12 +5928,13 @@ const css=document.createElement('style');css.id='bqPremiumE';
 const T=['html body #bizHomeAds','html body #bizTopAds'];
 const j=(tail)=>T.map(t=>t+tail).join(',');
 css.textContent=[
- j(' > div')+'{display:flex!important;align-items:stretch;min-height:108px;border-radius:16px!important;background:linear-gradient(180deg,#1c2622,#161d1a)!important;border:1px solid rgba(217,184,106,.38)!important;box-shadow:0 4px 14px rgba(0,0,0,.28)!important}',
- j(' > div > img')+','+j(' > div > video')+'{width:112px!important;min-width:112px!important;height:108px!important;min-height:108px!important;max-height:108px!important;object-fit:cover!important;flex:none}',
- j(' > div > div')+'{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:10px 12px!important}',
- j(' > div > div > div:first-child')+'{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25}',
- j(' > div > div > .button')+'{padding:7px 16px!important;min-height:0!important;font-size:14px!important;border-radius:10px!important;margin:7px 0 0!important;align-self:flex-start}',
- j(' > div > span')+'{top:5px!important;left:5px!important;font-size:9px!important;padding:1px 6px!important}',
+ j(' > div')+'{display:block!important;position:relative;height:150px;border-radius:16px!important;overflow:hidden;background:#161d1a!important;border:1px solid rgba(217,184,106,.45)!important;box-shadow:0 4px 14px rgba(0,0,0,.3)!important}',
+ j(' > div > img')+','+j(' > div > video')+'{position:absolute!important;left:0;top:0;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;object-fit:cover!important}',
+ j(' > div > div')+'{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr auto;align-items:end;column-gap:10px;padding:26px 12px 10px!important;background:linear-gradient(to top,rgba(0,0,0,.86) 0%,rgba(0,0,0,.55) 55%,rgba(0,0,0,0) 100%)}',
+ j(' > div > div > div')+'{grid-column:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.7)}',
+ j(' > div > div > div[style*="margin-top:6px"]')+'{display:none!important}',
+ j(' > div > div > .button')+'{grid-column:2;grid-row:1 / span 2;align-self:end;padding:8px 16px!important;min-height:0!important;font-size:14px!important;border-radius:10px!important;margin:0!important;white-space:nowrap}',
+ j(' > div > span')+'{top:8px!important;left:8px!important;font-size:10px!important;padding:2px 8px!important}',
  'html body #bizHomeAds,html body #bizTopAds{margin-bottom:10px!important}',
  'html body .bizInline{grid-column:auto!important;width:auto!important;margin:0!important;display:flex!important}',
  'html body .bizInline > div{display:flex!important;flex-direction:column;width:100%;height:100%;border-radius:16px!important;background:linear-gradient(180deg,#1c2622,#161d1a)!important;border:1px solid rgba(217,184,106,.38)!important;box-shadow:0 4px 14px rgba(0,0,0,.28)!important;overflow:hidden}',
