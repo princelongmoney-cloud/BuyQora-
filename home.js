@@ -5853,9 +5853,8 @@ if(dc){
  new MutationObserver(()=>{
   if(dc.querySelector('#bizDetailAd'))return;
   const holder=document.createElement('div');
-  holder.id='bizDetailAd';holder.style.cssText='display:none;margin:14px 0';
-  const btn=dc.querySelector('#contactSellerBtn');
-  if(btn&&btn.parentNode)btn.parentNode.insertBefore(holder,btn);else dc.appendChild(holder);
+  holder.id='bizDetailAd';holder.style.cssText='display:none;margin:0 0 12px';
+  dc.insertBefore(holder,dc.firstChild);
   getAds('listing_page',1).then(ads=>{
    if(!ads.length||!holder.isConnected)return;
    fill(holder,ads[0],'listing_page',220);
@@ -5925,7 +5924,7 @@ try{
 const COMPACT_ADS_ON=true;
 if(!COMPACT_ADS_ON||document.getElementById('bqPremiumE'))return;
 const css=document.createElement('style');css.id='bqPremiumE';
-const T=['html body #bizHomeAds','html body #bizTopAds'];
+const T=['html body #bizHomeAds','html body #bizTopAds','html body #bizDetailAd'];
 const j=(tail)=>T.map(t=>t+tail).join(',');
 css.textContent=[
  j(' > div')+'{display:block!important;position:relative;height:150px;border-radius:16px!important;overflow:hidden;background:#161d1a!important;border:1px solid rgba(217,184,106,.45)!important;box-shadow:0 4px 14px rgba(0,0,0,.3)!important}',
@@ -5937,13 +5936,12 @@ css.textContent=[
  j(' > div > span')+'{top:8px!important;left:8px!important;font-size:10px!important;padding:2px 8px!important}',
  'html body #bizHomeAds,html body #bizTopAds{margin-bottom:10px!important}',
  'html body .bizInline{grid-column:auto!important;width:auto!important;margin:0!important;display:flex!important}',
- 'html body .bizInline > div{display:flex!important;flex-direction:column;width:100%;height:100%;border-radius:16px!important;background:linear-gradient(180deg,#1c2622,#161d1a)!important;border:1px solid rgba(217,184,106,.38)!important;box-shadow:0 4px 14px rgba(0,0,0,.28)!important;overflow:hidden}',
- 'html body .bizInline > div > img,html body .bizInline > div > video{width:100%!important;height:122px!important;min-height:122px!important;max-height:122px!important;object-fit:cover!important;flex:none}',
- 'html body .bizInline > div > div{display:flex;flex-direction:column;flex:1;padding:10px 12px 12px!important}',
- 'html body .bizInline > div > div > div:first-child{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25}',
- 'html body .bizInline > div > div > .button{width:100%!important;padding:8px 10px!important;min-height:0!important;font-size:14px!important;border-radius:10px!important;margin:auto 0 0!important}',
- 'html body .bizInline > div > span{top:5px!important;left:5px!important;font-size:9px!important;padding:1px 6px!important}',
- 'html body #bizDetailAd img,html body #bizDetailAd video{max-height:150px!important}'
+ 'html body .bizInline > div{position:relative;display:block!important;width:100%;height:100%;min-height:200px;border-radius:16px!important;overflow:hidden;background:#161d1a!important;border:1px solid rgba(217,184,106,.45)!important;box-shadow:0 4px 14px rgba(0,0,0,.3)!important}',
+ 'html body .bizInline > div > img,html body .bizInline > div > video{position:absolute!important;left:0;top:0;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;object-fit:cover!important}',
+ 'html body .bizInline > div > div{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;padding:36px 10px 10px!important;background:linear-gradient(to top,rgba(0,0,0,.88) 0%,rgba(0,0,0,.55) 58%,rgba(0,0,0,0) 100%)}',
+ 'html body .bizInline > div > div > div{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.7)}',
+ 'html body .bizInline > div > div > .button{width:100%!important;padding:8px 10px!important;min-height:0!important;font-size:14px!important;border-radius:10px!important;margin:8px 0 0!important}',
+ 'html body .bizInline > div > span{top:6px!important;left:6px!important;font-size:9px!important;padding:1px 6px!important}'
 ].join('\n');
 document.head.appendChild(css);
 }catch(e){try{console.error('Compact ads',e);}catch(x){}}
