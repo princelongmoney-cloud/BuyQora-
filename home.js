@@ -784,14 +784,18 @@ list.addEventListener('click',async e=>{
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const naira=n=>'₦'+Number(n||0).toLocaleString();
-const NAMES={basic:'Basic Boost',featured:'Featured',premium:'Premium',top:'Top Advert',vip:'VIP',diamond:'Diamond',bq_basic:'Basic',bq_featured:'Featured',bq_premium:'Premium',bq_top:'TOP',bq_topplus:'TOP+',bq_viptop:'VIP TOP',bq_viptopplus:'VIP TOP+',bq_vip2x:'2X VIP TOP+',boost1:'Boost 1',boost2:'Boost 2',boost3:'Boost 3',boost4:'Boost 4'};
+const NAMES={basic:'Basic Boost',featured:'Featured',premium:'Premium',top:'Top Advert',vip:'VIP',diamond:'Diamond',bq_std:'Promoted',bq_prem:'Boost Premium',bq_basic:'Basic',bq_featured:'Featured',bq_premium:'Premium',bq_top:'TOP',bq_topplus:'TOP+',bq_viptop:'VIP TOP',bq_viptopplus:'VIP TOP+',bq_vip2x:'2X VIP TOP+',boost1:'Boost 1',boost2:'Boost 2',boost3:'Boost 3',boost4:'Boost 4'};
 document.body.insertAdjacentHTML('beforeend','<div class="modal-overlay" id="promoOverlay"><div class="modal" style="color:#222"><span class="close" id="promoClose">✕</span><h3>Promote this listing</h3><p id="promoTitle" style="font-weight:bold;margin-bottom:10px"></p><p class="error" id="promoError"></p><label>Package</label><div id="promoPkgs"></div><label>Duration</label><select id="promoDays"></select><div id="promoTotal" style="font-size:16px;font-weight:bold;color:#ff6b00;margin:4px 0 12px"></div><div id="promoPay" style="font-size:14px;line-height:1.6"></div><label>Payment reference</label><input type="text" id="promoRef" placeholder="Sender name or transaction ID"><button class="button" id="promoSubmit">I have paid, submit promotion</button></div></div>');
 $('promoClose').onclick=()=>$('promoOverlay').classList.remove('show');
-const st={listing:null,pkgs:[],durs:[],pkg:null,instr:'',vipOk:false};
+const st={listing:null,pkgs:[],durs:[],pkg:null,instr:'',vipOk:false,quote:[]};
+const QK={bq_std:1,bq_prem:1};
+function qList(id){if(!QK[id])return null;const q=Array.isArray(st.quote)?st.quote:[];return q.filter(x=>x&&Number(x.price)>0&&(id==='bq_std'?String(x.kind)==='standard':String(x.kind)!=='standard'));}
+function qText(id){const l=qList(id)||[];return l.map(x=>naira(x.price)+' / '+x.days+' days').join(' · ');}
 function yearPrice(p){const y=Number(p.price_year);if(y>0)return Math.round(y);const d=yearDur();return Math.round(Number(p.price_7d)*Number(d?d.multiplier:40));}
 function isYr(id){return id==='vip'||id==='diamond';}
 function yearDur(){return st.durs.find(x=>Number(x.days)===365);}
 function fillDays(){
+ if(QK[st.pkg]){const ql=qList(st.pkg)||[];$('promoDays').innerHTML=ql.map((x,i)=>'<option value="'+x.days+'"'+(i===0?' selected':'')+'>'+x.days+' days</option>').join('');return;}
  const fp0=st.pkgs.find(x=>x.id===st.pkg);if(fp0&&fp0.fixed_days){$('promoDays').innerHTML='<option value="'+fp0.fixed_days+'" selected>'+fp0.fixed_days+' days</option>';return;}
 const y=yearDur();
  if(isYr(st.pkg)&&y){
@@ -805,6 +809,7 @@ const y=yearDur();
 
 function total(){
  const p=st.pkgs.find(x=>x.id===st.pkg);
+ if(QK[st.pkg]){const x=(qList(st.pkg)||[]).find(y=>String(y.days)===$('promoDays').value);return x?Math.round(Number(x.price)):0;}
  if(p&&p.fixed_days)return Math.round(Number(p.price_7d));
 const d=st.durs.find(x=>String(x.days)===$('promoDays').value);
  if(!p||!d)return 0;
@@ -821,7 +826,7 @@ function showTotal(){
  $('promoTotal').textContent=t;
 }
 function drawPkgs(){
- $('promoPkgs').innerHTML=st.pkgs.map(p=>(p.id==='vip'&&!st.vipOk)?'<div data-lock="1" style="border:2px dashed #ccc;border-radius:10px;padding:10px;margin-bottom:8px;cursor:pointer;opacity:.75"><b>'+esc(p.name)+'</b><span style="float:right;color:#888;font-weight:bold">Locked</span><div style="font-size:12.5px;color:#666;margin-top:2px">The VIP crown is for verified business brands only.</div></div>':'<div data-p="'+p.id+'" style="border:2px solid '+(p.id===st.pkg?'#ff6b00':'#ddd')+';border-radius:10px;padding:10px;margin-bottom:8px;cursor:pointer"><b>'+esc(p.name)+'</b><span style="float:right;color:#ff6b00;font-weight:bold">'+((isYr(p.id)&&yearDur())?naira(yearPrice(p))+' / year':(p.fixed_days?naira(p.price_7d)+' / '+p.fixed_days+' days':naira(p.price_7d)+' / 7 days'))+'</span><div style="font-size:12.5px;color:#666;margin-top:2px">'+esc(p.description||'')+'</div></div>').join('');
+ $('promoPkgs').innerHTML=st.pkgs.filter(p=>!QK[p.id]||(qList(p.id)||[]).length).map(p=>(p.id==='vip'&&!st.vipOk)?'<div data-lock="1" style="border:2px dashed #ccc;border-radius:10px;padding:10px;margin-bottom:8px;cursor:pointer;opacity:.75"><b>'+esc(p.name)+'</b><span style="float:right;color:#888;font-weight:bold">Locked</span><div style="font-size:12.5px;color:#666;margin-top:2px">The VIP crown is for verified business brands only.</div></div>':'<div data-p="'+p.id+'" style="border:2px solid '+(p.id===st.pkg?'#ff6b00':'#ddd')+';border-radius:10px;padding:10px;margin-bottom:8px;cursor:pointer"><b>'+esc(p.name)+'</b><span style="float:right;color:#ff6b00;font-weight:bold">'+(QK[p.id]?qText(p.id):(isYr(p.id)&&yearDur())?naira(yearPrice(p))+' / year':(p.fixed_days?naira(p.price_7d)+' / '+p.fixed_days+' days':naira(p.price_7d)+' / 7 days'))+'</span><div style="font-size:12.5px;color:#666;margin-top:2px">'+esc(p.description||'')+'</div></div>').join('');
 {const fb=$('promoPkgs').querySelector('[data-p^="boost"]');if(fb&&!$('promoPkgs').querySelector('.bqBoostH'))fb.insertAdjacentHTML('beforebegin','<div class="bqBoostH" style="font-weight:700;margin:14px 0 6px;color:#00695c">\u26A1 BuyQora Boost <span style="font-weight:400;color:#666;font-size:12.5px">extra exposure, ranked below Basic</span></div>');}
 }
 $('promoPkgs').onclick=e=>{if(e.target.closest('[data-lock]')){alert('The VIP crown is for verified business brands only. Set your account type to Business and get verified to unlock it.');return;}const c=e.target.closest('[data-p]');if(!c)return;st.pkg=c.dataset.p;fillDays();drawPkgs();showTotal();};
@@ -858,6 +863,8 @@ async function openPromo(listingId){
  st.vipOk=true;
  st.listing=l;st.pkgs=pk;st.durs=du.concat(du.some(d=>Number(d.days)===365)?[]:[{days:365,multiplier:40}]);st.pkg=(pk.find(p=>p.id!=='vip'||st.vipOk)||pk[0]).id;st.instr=((se&&se.value)||'').trim();
  if(renewOf)st.pkg=renewOf.package_id;
+ try{const qr=await supabaseClient.rpc('promo_quote',{p_listing:l.id});st.quote=Array.isArray(qr.data)?qr.data:[];}catch(e){st.quote=[];}
+ if(QK[st.pkg]&&!(qList(st.pkg)||[]).length){const okp=st.pkgs.find(p=>!QK[p.id]||(qList(p.id)||[]).length);if(okp)st.pkg=okp.id;}
  $('promoTitle').textContent=l.title+(renewOf?' (renewal: your new year starts when the current one ends)':'');
  fillDays();
  $('promoPay').innerHTML=st.instr?'<p><b>Pay by bank transfer to:</b></p><p style="white-space:pre-wrap;background:#f7f7f7;border-radius:8px;padding:10px;margin-bottom:10px">'+esc(st.instr)+'</p>':'<p style="color:#c0392b">Payment details are not set up yet. Please contact support.</p>';
@@ -943,7 +950,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const naira=n=>'₦'+Number(n||0).toLocaleString();
 const dt=d=>d?new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'-';
-const NAMES={basic:'Basic Boost',featured:'Featured',premium:'Premium',top:'Top Advert',vip:'VIP',diamond:'Diamond',bq_basic:'Basic',bq_featured:'Featured',bq_premium:'Premium',bq_top:'TOP',bq_topplus:'TOP+',bq_viptop:'VIP TOP',bq_viptopplus:'VIP TOP+',bq_vip2x:'2X VIP TOP+',boost1:'Boost 1',boost2:'Boost 2',boost3:'Boost 3',boost4:'Boost 4'};
+const NAMES={basic:'Basic Boost',featured:'Featured',premium:'Premium',top:'Top Advert',vip:'VIP',diamond:'Diamond',bq_std:'Promoted',bq_prem:'Boost Premium',bq_basic:'Basic',bq_featured:'Featured',bq_premium:'Premium',bq_top:'TOP',bq_topplus:'TOP+',bq_viptop:'VIP TOP',bq_viptopplus:'VIP TOP+',bq_vip2x:'2X VIP TOP+',boost1:'Boost 1',boost2:'Boost 2',boost3:'Boost 3',boost4:'Boost 4'};
 const sty=document.createElement('style');
 sty.textContent='.modal-overlay#aprOverlay>.modal{position:fixed !important;inset:0 !important;width:100% !important;height:100% !important;max-width:none !important;max-height:none !important;margin:0 !important;border-radius:0 !important;box-sizing:border-box !important;overflow-y:auto !important;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px calc(env(safe-area-inset-bottom,0px) + 12px) !important}';
 document.head.appendChild(sty);
@@ -1095,8 +1102,8 @@ if(anchor){
 (function(){
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-const LBL={basic:['Promoted','#0277bd'],featured:['Featured','#ff6b00'],premium:['Premium','#8e24aa'],top:['Sponsored','#c62828'],vip:['⭐ VIP','#b8860b'],diamond:['💎 Diamond','#00838f'],bq_basic:['Basic','#0277bd'],bq_featured:['Featured','#ff6b00'],bq_premium:['Premium','#8e24aa'],bq_top:['TOP','#c62828'],bq_topplus:['TOP+','#ad1457'],bq_viptop:['👑 VIP TOP','#b8860b'],bq_viptopplus:['👑 VIP TOP+','#9a6700'],bq_vip2x:['👑 2X VIP TOP+','#4a148c'],boost1:['⚡ Boost','#00897b'],boost2:['⚡ Boost','#00897b'],boost3:['⚡ Boost','#00897b'],boost4:['⚡ Boost','#00897b']};
-const RANK={basic:1,featured:2,premium:3,top:4,diamond:5,vip:6,boost1:.4,boost2:.5,boost3:.6,boost4:.7,bq_basic:1,bq_featured:2,bq_premium:3,bq_top:4,bq_topplus:5,bq_viptop:7,bq_viptopplus:8,bq_vip2x:9};
+const LBL={basic:['Promoted','#0277bd'],featured:['Featured','#ff6b00'],premium:['Premium','#8e24aa'],top:['Sponsored','#c62828'],vip:['⭐ VIP','#b8860b'],diamond:['💎 Diamond','#00838f'],bq_basic:['Basic','#0277bd'],bq_std:['Promoted','#0277bd'],bq_prem:['🔥 Boost Premium','#c62828'],bq_featured:['Featured','#ff6b00'],bq_premium:['Premium','#8e24aa'],bq_top:['TOP','#c62828'],bq_topplus:['TOP+','#ad1457'],bq_viptop:['👑 VIP TOP','#b8860b'],bq_viptopplus:['👑 VIP TOP+','#9a6700'],bq_vip2x:['👑 2X VIP TOP+','#4a148c'],boost1:['⚡ Boost','#00897b'],boost2:['⚡ Boost','#00897b'],boost3:['⚡ Boost','#00897b'],boost4:['⚡ Boost','#00897b']};
+const RANK={basic:1,featured:2,premium:3,top:4,diamond:5,vip:6,boost1:.4,boost2:.5,boost3:.6,boost4:.7,bq_basic:1,bq_std:4,bq_prem:7,bq_featured:2,bq_premium:3,bq_top:4,bq_topplus:5,bq_viptop:7,bq_viptopplus:8,bq_vip2x:9};
 let promoMap={};
 window.bqPromoOf=l=>promoMap[l.id]||null;
 window.bqPromoLbl=LBL;
@@ -1130,7 +1137,7 @@ fr.onclick=e=>{
  if(l)openDetail(l);
 };
 function renderFeatured(){
- const items=currentListings.filter(l=>{const p=promoMap[l.id];return p&&['featured','premium','top','vip','diamond','bq_featured','bq_premium','bq_top','bq_topplus','bq_viptop','bq_viptopplus','bq_vip2x'].includes(p.package_id);})
+ const items=currentListings.filter(l=>{const p=promoMap[l.id];return p&&['featured','premium','top','vip','diamond','bq_featured','bq_premium','bq_top','bq_topplus','bq_viptop','bq_viptopplus','bq_vip2x','bq_prem'].includes(p.package_id);})
   .sort((a,b)=>RANK[promoMap[b.id].package_id]-RANK[promoMap[a.id].package_id]).slice(0,10);
  fh.style.display=fr.style.display=items.length?'':'none';
  fr.innerHTML=items.map(l=>'<div data-id="'+l.id+'" style="position:relative">'+(l.image_url?'<img src="'+esc(l.image_url)+'" alt="" loading="lazy">':'<img alt="" style="background:#eee">')+'<span>'+esc(l.title)+'</span>'+tag(promoMap[l.id].package_id,'top:6px;left:6px')+'</div>').join('');
@@ -2885,6 +2892,7 @@ function draw(){
   pkgs.map(p=>{
    if(p.id==='vip'&&!vipOk)return card('lock',p.name,'For verified business brands only.','Locked',false);
    if(p.id==='vip'||p.id==='diamond')return card(p.id,p.name,(p.description||'').replace(/[.\s]*$/,'.')+' Pay once for a full year, then renew.',naira(Number(p.price_year)>0?Math.round(Number(p.price_year)):Math.round(Number(p.price_7d)*yearMult))+' / year',chosen===p.id);
+   if(p.id==='bq_std'||p.id==='bq_prem')return card(p.id,p.name,p.description,'Price by category',chosen===p.id);
    return card(p.id,p.name,p.description,naira(p.price_7d)+' / '+(p.fixed_days?p.fixed_days:7)+' days',chosen===p.id);
   }).join('');
 }
@@ -3736,7 +3744,7 @@ verified:'<path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/><path d="M
 const ST={
  vip:['VIP','#d4af37','crown'],diamond:['DIAMOND','#2fc4d9','diamond'],top:['SPONSORED','#f08a8a','star'],
  verified:['VERIFIED','#4da3ff','verified'],premium:['PREMIUM','#c995e6','star'],featured:['FEATURED','#ffab66','star'],basic:['PROMOTED','#86bdea','star'],
-bq_basic:['BASIC','#86bdea','star'],bq_featured:['FEATURED','#ffab66','star'],bq_premium:['PREMIUM','#c995e6','star'],bq_top:['TOP','#f08a8a','star'],bq_topplus:['TOP+','#ff6f91','star'],bq_viptop:['VIP TOP','#d4af37','crown'],bq_viptopplus:['VIP TOP+','#f0c040','crown'],bq_vip2x:['2X VIP TOP+','#ffd54f','crown'],boost1:['BOOST','#4db6ac','star'],boost2:['BOOST','#4db6ac','star'],boost3:['BOOST','#4db6ac','star'],boost4:['BOOST','#4db6ac','star']
+bq_basic:['BASIC','#86bdea','star'],bq_std:['PROMOTED','#86bdea','star'],bq_prem:['BOOST PREMIUM','#c995e6','star'],bq_featured:['FEATURED','#ffab66','star'],bq_premium:['PREMIUM','#c995e6','star'],bq_top:['TOP','#f08a8a','star'],bq_topplus:['TOP+','#ff6f91','star'],bq_viptop:['VIP TOP','#d4af37','crown'],bq_viptopplus:['VIP TOP+','#f0c040','crown'],bq_vip2x:['2X VIP TOP+','#ffd54f','crown'],boost1:['BOOST','#4db6ac','star'],boost2:['BOOST','#4db6ac','star'],boost3:['BOOST','#4db6ac','star'],boost4:['BOOST','#4db6ac','star']
 };
 window.bqVerTick=function(){return '<svg width="15" height="15" viewBox="0 0 24 24" fill="#4da3ff" role="img" aria-label="Verified" style="flex:none;display:inline-block;vertical-align:-2px;margin-left:4px"><title>Verified</title>'+ICON.verified+'</svg>';};
 window.bqBadge=function(pkg,mode){
