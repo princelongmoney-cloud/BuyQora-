@@ -5954,3 +5954,57 @@ css.textContent=[
 document.head.appendChild(css);
 }catch(e){try{console.error('Compact ads',e);}catch(x){}}
 })();
+
+/* ===== Admin: category prices for Promoted and Boost Premium ===== */
+(function(){
+try{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const kindName=k=>String(k)==='standard'?'Promoted':'Boost Premium';
+async function load(){
+ const body=$('bqCpBody');if(!body)return;
+ body.innerHTML='<p style="color:#666">Loading...</p>';
+ const[g,r]=await Promise.all([
+  supabaseClient.from('promo_price_groups').select('group_key,label,sort_order').order('sort_order'),
+  supabaseClient.from('promo_price_rules').select('group_key,kind,days,price,active').order('group_key').order('kind').order('days')
+ ]);
+ if(g.error||r.error){body.innerHTML='<p style="color:#c0392b">Could not load category prices.</p>';return;}
+ const groups=g.data||[],rules=r.data||[];
+ if(!groups.length){body.innerHTML='<p style="color:#666">No category price groups found.</p>';return;}
+ body.innerHTML=groups.map(gr=>{
+  const rs=rules.filter(x=>x.group_key===gr.group_key);
+  return '<div style="font-weight:700;margin:14px 0 4px;color:#0b6b3a">'+esc(gr.label||gr.group_key)+'</div>'+
+  (rs.length?rs.map(x=>'<div class="bqCpRow" style="border-bottom:1px solid #eee;padding:8px 0"><label>'+esc(kindName(x.kind))+' · '+esc(x.days)+' days (₦)</label><input type="number" inputmode="numeric" data-g="'+esc(x.group_key)+'" data-k="'+esc(x.kind)+'" data-d="'+esc(x.days)+'" data-op="'+esc(x.price)+'" value="'+esc(x.price)+'"><label style="display:inline-flex;align-items:center;gap:6px;font-weight:400;margin-left:10px"><input type="checkbox" data-oa="'+(x.active?1:0)+'"'+(x.active?' checked':'')+'> On</label></div>').join(''):'<div style="color:#888;font-size:13px">No prices set.</div>');
+ }).join('');
+}
+async function save(){
+ const b=$('bqCpSave'),msg=$('bqCpMsg');b.disabled=true;msg.style.color='#666';msg.textContent='Saving...';
+ const rows=[...document.querySelectorAll('#bqCpBody .bqCpRow')];
+ let n=0;
+ for(const rw of rows){
+  const inp=rw.querySelector('input[data-g]'),cb=rw.querySelector('input[data-oa]');
+  const v=parseFloat(inp.value);
+  if(isNaN(v)||v<0){msg.style.color='#c0392b';msg.textContent='Enter valid prices.';b.disabled=false;return;}
+  const act=cb.checked;
+  if(String(v)===String(Number(inp.dataset.op))&&(act?1:0)===Number(cb.dataset.oa))continue;
+  const{data,error}=await supabaseClient.rpc('admin_set_promo_price',{p_group:inp.dataset.g,p_kind:inp.dataset.k,p_days:parseInt(inp.dataset.d,10),p_price:v,p_active:act});
+  if(error||(data&&data.ok===false)){msg.style.color='#c0392b';msg.textContent='Could not save: '+(error?error.message:(data.message||data.error||'refused'));b.disabled=false;return;}
+  n++;
+ }
+ b.disabled=false;msg.style.color='#2e7d32';msg.textContent=n?('Saved '+n+' price'+(n>1?'s':'')+'. New requests use them.'):'Nothing changed.';
+ load();
+}
+function setup(){
+ const pk=$('aprPk');
+ if(!pk||$('bqCatPrices'))return;
+ const det=pk.closest('details');if(!det)return;
+ det.insertAdjacentHTML('afterend','<details id="bqCatPrices" style="margin:8px 0"><summary style="cursor:pointer;font-weight:bold;color:#0277bd;padding:6px 0">💰 Category prices (Promoted and Boost Premium)</summary><p style="font-size:12.5px;color:#666;margin:6px 0">Price depends on the listing category and the days. Untick "On" to stop selling a price.</p><div id="bqCpBody"></div><button class="button" id="bqCpSave">Save category prices</button><p id="bqCpMsg" style="font-size:13px;margin-top:6px"></p></details>');
+ $('bqCatPrices').addEventListener('toggle',()=>{if($('bqCatPrices').open)load();});
+ $('bqCpSave').onclick=save;
+ /* the old per-7-days rows for the two category-priced packages do not apply: hide them */
+ const hide=()=>{pk.querySelectorAll('.bqPkRow').forEach(rw=>{const i=rw.querySelector('input[data-pk]');if(i&&(i.dataset.pk==='bq_std'||i.dataset.pk==='bq_prem'))rw.remove();});};
+ new MutationObserver(hide).observe(pk,{childList:true});hide();
+}
+const t=setInterval(()=>{setup();if($('bqCatPrices'))clearInterval(t);},1000);
+}catch(e){try{console.error('Category prices',e);}catch(x){}}
+})();
