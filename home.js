@@ -790,7 +790,7 @@ $('promoClose').onclick=()=>$('promoOverlay').classList.remove('show');
 const st={listing:null,pkgs:[],durs:[],pkg:null,instr:'',vipOk:false,quote:[]};
 const QK={bq_std:1,bq_prem:1};
 function qList(id){if(!QK[id])return null;const q=Array.isArray(st.quote)?st.quote:[];return q.filter(x=>x&&Number(x.price)>0&&(id==='bq_std'?String(x.kind)==='standard':String(x.kind)!=='standard'));}
-function qText(id){const l=qList(id)||[];return l.map(x=>naira(x.price)+' / '+x.days+' days').join(' · ');}
+function qText(id){const l=qList(id)||[];return l.map(x=>naira(x.price)+' / '+x.days+' days').join('<br>');}
 function yearPrice(p){const y=Number(p.price_year);if(y>0)return Math.round(y);const d=yearDur();return Math.round(Number(p.price_7d)*Number(d?d.multiplier:40));}
 function isYr(id){return id==='vip'||id==='diamond';}
 function yearDur(){return st.durs.find(x=>Number(x.days)===365);}
@@ -1183,7 +1183,7 @@ sub.onclick=function(){
 (function(){
 const wrap=document.getElementById('promoPkgs');
 if(!wrap)return;
-wrap.insertAdjacentHTML('beforebegin','<select id="promoPkgSel" style="margin-bottom:10px"><option value="basic">Basic Boost</option><option value="featured">Featured</option><option value="premium">Premium</option><option value="top">Top Advert</option></select><div id="promoPicked" style="font-weight:bold;margin-bottom:10px;color:#8e24aa"></div>');
+wrap.insertAdjacentHTML('beforebegin','<select id="promoPkgSel" style="display:none;margin-bottom:10px"><option value="basic">Basic Boost</option><option value="featured">Featured</option><option value="premium">Premium</option><option value="top">Top Advert</option></select><div id="promoPicked" style="font-weight:bold;margin-bottom:10px;color:#8e24aa"></div>');
 const sel=document.getElementById('promoPkgSel');
 const days=document.getElementById('promoDays');
 function show(){
