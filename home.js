@@ -6008,3 +6008,12 @@ function setup(){
 const t=setInterval(()=>{setup();if($('bqCatPrices'))clearInterval(t);},1000);
 }catch(e){try{console.error('Category prices',e);}catch(x){}}
 })();
+
+/* ===== Tidy rows of small listing cards (More from this seller, Similar listings): same title height ===== */
+(function(){
+try{
+ const st=document.createElement('style');st.id='bqRowTidy';
+ st.textContent='.bq-sim>div>span{display:-webkit-box !important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25 !important;min-height:2.5em;max-height:2.5em;white-space:normal;word-break:break-word}';
+ document.head.appendChild(st);
+}catch(e){try{console.error('Row tidy',e);}catch(x){}}
+})();
