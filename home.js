@@ -3760,7 +3760,7 @@ window.bqBadge=function(pkg,mode){
 (function(){
 const esc=x=>String(x==null?'':x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 window.bqWm=function(name,big){
- return '<canvas class="bqWm" data-n="'+esc(name)+'" data-big="'+(big?1:0)+'" style="position:absolute;left:4%;width:92%;top:'+(big?'58%':'60%')+';transform:translateY(-50%);height:'+(big?'86px':'40px')+';pointer-events:none;z-index:1"></canvas>';
+ return '<canvas class="bqWm" data-n="'+esc(name)+'" data-big="'+(big?1:0)+'" style="position:absolute;left:4%;width:92%;top:'+(big?'58%':'60%')+';transform:translateY(-50%);height:'+(big?'64px':'32px')+';pointer-events:none;z-index:1"></canvas>';
 };
 setInterval(()=>{
  document.querySelectorAll('canvas.bqWm:not([data-d])').forEach(c=>{
@@ -3770,12 +3770,12 @@ setInterval(()=>{
   const x=c.getContext('2d');x.scale(d,d);
   const big=c.dataset.big==='1';
   x.textAlign='center';x.textBaseline='middle';
-  x.shadowColor='rgba(255,255,255,.5)';x.shadowBlur=2;x.fillStyle='rgba(20,20,20,.8)';
+  x.shadowColor='rgba(255,255,255,.5)';x.shadowBlur=2;x.fillStyle='rgba(20,20,20,.38)';
   if('letterSpacing' in x)x.letterSpacing=big?'2px':'1px';
-  x.font='700 '+(big?13:8)+'px sans-serif';
+  x.font='700 '+(big?10:7)+'px sans-serif';
   x.fillText('POSTED ON BUYQORA',w/2,big?h*0.2:h*0.25);
   const nm=(c.dataset.n||'').toUpperCase();
-  let fs=big?30:14;x.font='700 '+fs+'px sans-serif';
+  let fs=big?21:11;x.font='700 '+fs+'px sans-serif';
   while(x.measureText(nm).width>w-6&&fs>8){fs--;x.font='700 '+fs+'px sans-serif';}
   x.fillText(nm,w/2,big?h*0.66:h*0.7);
   c.dataset.d='1';
