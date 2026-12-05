@@ -5872,7 +5872,8 @@ if(dc){
 }
 /* 2) between listing cards: one full-width ad after the 4th card */
 let inl=[],used=0,loaded=false;
-getAds('mobile_inline',3).then(a=>{inl=a;loaded=true;try{place();}catch(e){}});
+getAds('mobile_inline',3).then(a=>{inl=a;loaded=true;try{place();}catch(e){}
+ if(inl.length>1)setInterval(()=>{if(document.hidden)return;used++;try{place();}catch(e){}},7000);});
 function place(){
  const grid=$('productGrid');if(!grid||!inl.length)return;
  grid.querySelectorAll('.bizInline').forEach(x=>x.remove());
