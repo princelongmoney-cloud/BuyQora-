@@ -6017,3 +6017,12 @@ try{
  document.head.appendChild(st);
 }catch(e){try{console.error('Row tidy',e);}catch(x){}}
 })();
+
+/* ===== Featured row: a single featured listing sits in the middle instead of leaving the right side empty ===== */
+(function(){
+try{
+ const st=document.createElement('style');st.id='bqFeatOne';
+ st.textContent='#bqFeat>[data-id]:only-child{margin-left:auto;margin-right:auto}';
+ document.head.appendChild(st);
+}catch(e){try{console.error('Featured one',e);}catch(x){}}
+})();
