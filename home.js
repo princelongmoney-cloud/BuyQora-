@@ -5634,7 +5634,7 @@ function draw(){
  if(run.length){
   h+='<div style="font-weight:bold;font-size:15px;margin-top:'+(rev.length?'14':'0')+'px">📺 Running ads ('+run.length+')</div>'+
    run.map(c=>'<div style="margin-top:10px;padding-top:8px;border-top:1px solid #3a4452"><div style="font-size:14px"><b>'+esc(nm(c))+'</b> · '+(c.status==='paused'?'paused':'live')+'</div>'+
-    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">'+(c.status==='paused'?btn('resume',c.id,'Resume','#2e7d32'):btn('pause',c.id,'Pause','#ef6c00'))+btn('extend',c.id,'Extend days','#1565c0')+btn('expire',c.id,'End now','#c0392b')+'</div></div>').join('');
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">'+(c.status==='paused'?btn('resume',c.id,'Resume','#2e7d32'):btn('pause',c.id,'Pause','#ef6c00'))+btn('extend',c.id,'Extend days','#1565c0')+btn('where',c.id,'Where it shows','#455a64')+btn('expire',c.id,'End now','#c0392b')+'</div></div>').join('');
  }
  box.style.display='';box.innerHTML=h;
 }
@@ -5651,6 +5651,7 @@ async function act(kind,id){
  if(acting)return;
  const c=items.find(x=>String(x.id)===String(id));if(!c)return;
  const label=nm(c);
+ if(kind==='where'){try{if(window.bqPickPlacements)window.bqPickPlacements(id,label);}catch(e){}return;}
  let fn,args;
  if(kind==='approve'){
   if(!confirm('Approve '+label+' and start it now?'))return;
@@ -6047,4 +6048,42 @@ try{
   }catch(x){}
  },{passive:false});
 }catch(e){try{console.error('No zoom 2',e);}catch(x){}}
+})();
+
+/* ===== Business ads admin: choose where a running ad shows (placements picker) ===== */
+(function(){
+try{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const CODES=[['home_feature','Home page banner'],['above_listings','Above the listings'],['listing_page','Top of an opened listing'],['mobile_inline','Between the listings (tile)'],['sidebar_desktop','Side of the screen (computers only)']];
+window.bqPickPlacements=async function(id,label){
+ try{
+  const old=$('bqPlOv');if(old)old.remove();
+  document.body.insertAdjacentHTML('beforeend','<div id="bqPlOv" style="position:fixed;left:0;top:0;right:0;bottom:0;z-index:100000;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px"><div style="background:#1c2229;color:#fff;border:1px solid #3a4452;border-radius:14px;padding:16px;width:100%;max-width:420px;max-height:90vh;overflow:auto"><div style="font-weight:700;font-size:16px;margin-bottom:4px">Where this ad shows</div><div id="bqPlName" style="font-size:13px;color:#aab;margin-bottom:10px"></div><div id="bqPlBody" style="font-size:14px">Loading...</div><div id="bqPlMsg" style="font-size:13px;margin:8px 0;min-height:18px"></div><div style="display:flex;gap:8px"><button class="button" id="bqPlSave" style="width:auto;margin:0;background:#2e7d32">Save</button><button class="button" id="bqPlClose" style="width:auto;margin:0;background:#555">Close</button></div></div></div>');
+  $('bqPlName').textContent=String(label||'');
+  $('bqPlClose').onclick=function(){const o=$('bqPlOv');if(o)o.remove();};
+  let cur=null;
+  try{
+   const r=await supabaseClient.from('biz_campaign_placements').select('placement_code').eq('campaign_id',id);
+   if(r.error)throw r.error;
+   cur=(r.data||[]).map(x=>x.placement_code);
+  }catch(e){$('bqPlBody').textContent='Could not load the current places. Close and try again.';$('bqPlSave').style.display='none';return;}
+  $('bqPlBody').innerHTML=CODES.map(function(c){return '<label style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #2c3540"><input type="checkbox" value="'+c[0]+'"'+(cur.indexOf(c[0])>-1?' checked':'')+'> <span>'+esc(c[1])+'</span></label>';}).join('');
+  $('bqPlSave').onclick=async function(){
+   const msg=$('bqPlMsg'),b=$('bqPlSave');
+   const codes=[].slice.call(document.querySelectorAll('#bqPlBody input[type=checkbox]')).filter(function(x){return x.checked;}).map(function(x){return x.value;});
+   if(!codes.length){msg.style.color='#ef9a9a';msg.textContent='Tick at least one place.';return;}
+   b.disabled=true;msg.style.color='#aab';msg.textContent='Saving...';
+   try{
+    const r=await supabaseClient.rpc('biz_admin_set_placements',{p_campaign:id,p_codes:codes});
+    if(r.error)throw r.error;
+    const d=r.data;
+    if(d&&d.ok===false){msg.style.color='#ef9a9a';msg.textContent=d.message||d.error||'This could not be saved.';}
+    else{msg.style.color='#81c784';msg.textContent=(d&&d.message)||'Saved. The ad shows only in the places you ticked.';}
+   }catch(e){msg.style.color='#ef9a9a';msg.textContent='Could not save: '+((e&&e.message)||'try again');}
+   b.disabled=false;
+  };
+ }catch(e){try{console.error('Placements picker',e);}catch(x){}}
+};
+}catch(e){try{console.error('Placements picker setup',e);}catch(x){}}
 })();
