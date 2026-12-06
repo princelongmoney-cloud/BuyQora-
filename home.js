@@ -1427,7 +1427,7 @@ const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},
 /* 1. Advertising terms */
 const EMAIL='support.buyqora@gmail.com';
 document.body.insertAdjacentHTML('beforeend','<div class="modal-overlay" id="adTermsOverlay"><div class="modal" style="color:#222;max-width:600px"><span class="close" id="adTermsClose">✕</span><h3>Advertising Terms</h3><div id="adTermsBody" style="font-size:14px;line-height:1.6"></div></div></div>');
-$('adTermsBody').innerHTML='<p><i>Last updated: October 2026</i></p>'+
+$('adTermsBody').innerHTML='<p><i>Last updated: December 2026</i></p>'+
 '<h4>1. Who can advertise</h4><p>Any registered BuyQora seller, business, company or brand aged 18 or over can promote a listing or place an advert, as long as the content follows our Terms of Use.</p>'+
 '<h4>2. Promotion and advert types</h4><p>BuyQora offers paid listing promotions (Promoted for 7 or 30 days and Boost Premium for 28 days, with prices set by listing category), yearly VIP and Diamond packages, and business adverts such as banners and video. Promoted items are clearly labelled, for example Promoted, Boost Premium, VIP or Diamond.</p>'+
 '<h4>3. Prices and duration</h4><p>Prices and durations are shown before you pay and may be changed by BuyQora at any time. A change does not affect a promotion you have already paid for.</p>'+
