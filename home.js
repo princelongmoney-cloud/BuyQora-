@@ -6018,3 +6018,33 @@ try{
  document.head.appendChild(st);
 }catch(e){try{console.error('Row tidy',e);}catch(x){}}
 })();
+
+/* ===== Lock page zoom (pinch and double-tap) so the app screen cannot be zoomed by accident ===== */
+(function(){
+try{
+ var m=document.querySelector('meta[name="viewport"]');
+ if(!m){m=document.createElement('meta');m.setAttribute('name','viewport');document.head.appendChild(m);}
+ var v=(m.getAttribute('content')||'width=device-width, initial-scale=1');
+ v=v.replace(/,?\s*(maximum-scale|user-scalable)\s*=\s*[^,]*/gi,'');
+ m.setAttribute('content',v+', maximum-scale=1, user-scalable=no');
+ var st=document.createElement('style');st.id='bqNoZoom';
+ st.textContent='html,body{touch-action:pan-x pan-y}';
+ document.head.appendChild(st);
+ ['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault();},{passive:false});});
+}catch(e){try{console.error('No zoom',e);}catch(x){}}
+})();
+
+/* ===== Stronger zoom lock: two-finger spread on the app screen is blocked (the photo viewer keeps its own zoom) ===== */
+(function(){
+try{
+ document.addEventListener('touchmove',function(e){
+  try{
+   if(e.touches&&e.touches.length>1){
+    var t=e.target;
+    if(t&&t.closest&&t.closest('#bqViewer'))return;
+    if(e.cancelable)e.preventDefault();
+   }
+  }catch(x){}
+ },{passive:false});
+}catch(e){try{console.error('No zoom 2',e);}catch(x){}}
+})();
