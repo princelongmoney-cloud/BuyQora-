@@ -6087,3 +6087,119 @@ window.bqPickPlacements=async function(id,label){
 };
 }catch(e){try{console.error('Placements picker setup',e);}catch(x){}}
 })();
+
+/* ==== Business advertising: advertiser area (login by emailed link, own ads, views and clicks) ==== */
+(function(){
+try{
+/* Switch: the link "Advertiser login" on the Advertise page stays hidden until emails can really be sent. */
+const ADV_LOGIN_ON=false;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const SKEY='bq_biz_sess';
+function getSess(){try{const s=JSON.parse(sessionStorage.getItem(SKEY)||'null');if(s&&s.session&&(!s.expires_at||new Date(s.expires_at)>new Date()))return s;}catch(e){}return null;}
+function setSess(o){try{sessionStorage.setItem(SKEY,JSON.stringify(o));}catch(e){}}
+function clearSess(){try{sessionStorage.removeItem(SKEY);}catch(e){}}
+const STATUS={awaiting_payment:'Waiting for payment',pending_review:'Being reviewed by BuyQora',active:'Live',paused:'Paused',scheduled:'Scheduled',expired:'Ended',rejected:'Not approved',suspended:'Suspended',corrections:'Changes needed',needs_corrections:'Changes needed'};
+const PAY={verified:'Payment confirmed',submitted:'Payment reported, waiting for confirmation',failed:'Payment not accepted',pending:'Waiting for payment'};
+const pretty=s=>{s=String(s==null?'':s).replace(/_/g,' ');return s?s.charAt(0).toUpperCase()+s.slice(1):'';};
+const fmtDate=v=>{if(!v)return '-';try{return new Date(v).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});}catch(e){return '-';}};
+const naira=n=>'₦'+Number(n||0).toLocaleString('en-NG');
+document.body.insertAdjacentHTML('beforeend','<div class="modal-overlay" id="bizAcctOverlay"><div class="modal" id="bizAcctModal" style="max-width:600px"><span class="close" id="bizAcctClose">✕</span>'+
+'<div id="bzaLogin"><h3>Advertiser login</h3>'+
+'<p style="font-size:13.5px;line-height:1.5;margin-bottom:10px">Enter the email address you used when you applied. We will send you a secure link to open your advertising page.</p>'+
+'<label>Email address *</label><input id="bzaEmail" type="email" maxlength="254" autocomplete="email">'+
+'<p id="bzaMsg" style="font-weight:bold;margin:8px 0;font-size:14px"></p>'+
+'<button class="button" id="bzaSend">SEND ME A LOGIN LINK</button></div>'+
+'<div id="bzaDash" style="display:none"></div></div></div>');
+let busy=false;
+const show=name=>{$('bzaLogin').style.display=name==='login'?'':'none';$('bzaDash').style.display=name==='dash'?'':'none';const m=$('bizAcctModal');if(m)m.scrollTop=0;};
+const msg=(t,ok)=>{const e=$('bzaMsg');e.style.color=ok?'#81c784':'#ef9a9a';e.textContent=t||'';};
+function showLogin(note){show('login');msg(note||'',false);}
+function open(){$('bizAcctOverlay').classList.add('show');if(getSess())loadDash();else showLogin('');}
+function close(){$('bizAcctOverlay').classList.remove('show');}
+async function requestLink(){
+ if(busy)return;
+ const em=($('bzaEmail').value||'').trim();
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return msg('Enter the email address you applied with.',false);
+ busy=true;$('bzaSend').disabled=true;msg('Please wait…',true);
+ try{
+  const r=await supabaseClient.rpc('biz_request_login',{p_email:em});
+  if(r.error)throw r.error;
+  msg((r.data&&r.data.message)||'If that email address belongs to an advertiser, a login link has been sent. Please check your inbox.',true);
+ }catch(e){msg((e&&e.message)||'Something went wrong. Please try again.',false);}
+ busy=false;$('bzaSend').disabled=false;
+}
+function card(c){
+ const st=STATUS[c.status]||pretty(c.status);
+ const pay=PAY[c.payment_status]||(c.payment_status?pretty(c.payment_status):'');
+ const live=c.status==='active';
+ return '<div style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px;margin:10px 0">'+
+ '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><b style="font-size:15px">'+esc(c.title||'Advertisement')+'</b>'+
+ '<span style="font-size:12px;padding:3px 9px;border-radius:999px;white-space:nowrap;background:'+(live?'#1b5e20':'#37474f')+';color:#fff">'+esc(st)+'</span></div>'+
+ '<div style="font-size:12.5px;opacity:.8;margin:3px 0 8px">Reference '+esc(c.ref||'')+'</div>'+
+ '<div style="font-size:13.5px;line-height:1.55">'+
+ (c.package?esc(pretty(c.package))+' · ':'')+esc(c.days||'')+' days · '+naira(c.amount)+'<br>'+
+ (pay?esc(pay)+'<br>':'')+
+ 'Starts '+esc(fmtDate(c.start_at))+' · Ends '+esc(fmtDate(c.end_at))+
+ (c.status_reason?'<br><i>'+esc(c.status_reason)+'</i>':'')+'</div>'+
+ '<div style="display:flex;gap:8px;margin-top:10px;text-align:center">'+
+ '<div style="flex:1;background:rgba(255,255,255,.06);border-radius:8px;padding:6px 2px"><div style="font-size:17px;font-weight:700">'+esc(c.impressions||0)+'</div><div style="font-size:11.5px;opacity:.8">Views</div></div>'+
+ '<div style="flex:1;background:rgba(255,255,255,.06);border-radius:8px;padding:6px 2px"><div style="font-size:17px;font-weight:700">'+esc(c.clicks||0)+'</div><div style="font-size:11.5px;opacity:.8">Clicks</div></div>'+
+ '<div style="flex:1;background:rgba(255,255,255,.06);border-radius:8px;padding:6px 2px"><div style="font-size:17px;font-weight:700">'+esc(c.ctr==null?'0':c.ctr)+'%</div><div style="font-size:11.5px;opacity:.8">Click rate</div></div>'+
+ '</div></div>';
+}
+async function loadDash(){
+ const s=getSess();
+ if(!s){showLogin('');return;}
+ show('dash');$('bzaDash').innerHTML='<p style="padding:10px 0">Loading…</p>';
+ try{
+  const r=await supabaseClient.rpc('biz_my_dashboard',{p_session:s.session});
+  if(r.error||!r.data||!r.data.advertiser)throw (r.error||new Error('session'));
+  const d=r.data,list=Array.isArray(d.campaigns)?d.campaigns:[];
+  $('bzaDash').innerHTML='<h3>'+esc(d.advertiser.business_name||s.business_name||'Your advertising')+'</h3>'+
+   '<p style="font-size:13px;opacity:.8;margin:0 0 6px">'+esc(d.advertiser.email||'')+'</p>'+
+   (list.length?list.map(card).join(''):'<p style="margin:12px 0">You have no advertisements yet.</p>')+
+   '<p style="font-size:12.5px;opacity:.8;margin:12px 0">Need help or want to renew? Use "Contact BuyQora" on the Advertise page.</p>'+
+   '<button class="button" id="bzaOut" style="background:#555">LOG OUT</button>';
+  $('bzaOut').onclick=logout;
+ }catch(e){clearSess();showLogin('Your session has ended. Please request a new login link.');}
+}
+async function logout(){
+ const s=getSess();clearSess();
+ try{if(s)await supabaseClient.rpc('biz_logout',{p_session:s.session});}catch(e){}
+ showLogin('You are logged out.');
+ $('bzaMsg').style.color='#81c784';
+}
+async function consume(tok){
+ $('bizAcctOverlay').classList.add('show');show('login');msg('Signing you in…',true);
+ try{
+  const r=await supabaseClient.rpc('biz_login',{p_token:tok});
+  if(r.error)throw r.error;
+  const d=r.data;
+  if(!d||!d.session)throw new Error('This login link could not be used. Please request a new one.');
+  setSess({session:d.session,expires_at:d.expires_at,business_name:d.business_name});
+  loadDash();
+ }catch(e){showLogin((e&&e.message)||'This login link could not be used. Please request a new one.');}
+}
+$('bizAcctClose').onclick=close;
+$('bzaSend').onclick=requestLink;
+window.bizOpenAccount=open;
+if(ADV_LOGIN_ON&&$('bizAdvContact')){
+ $('bizAdvContact').insertAdjacentHTML('beforebegin','<p style="font-size:13.5px;margin:12px 0 0"><a id="bizAdvLoginLink" style="cursor:pointer;text-decoration:underline">Advertiser login: see your ads</a></p>');
+ $('bizAdvLoginLink').onclick=function(){$('bizAdvOverlay').classList.remove('show');open();};
+}
+/* A login link from an email looks like  ...?biz_login=THE-CODE ; the code is taken and removed from the address bar at once */
+setTimeout(function(){
+ try{
+  const p=new URLSearchParams(location.search);
+  const tok=p.get('biz_login'),acct=p.get('biz_account');
+  if(tok||acct){
+   p.delete('biz_login');p.delete('biz_account');
+   const rest=p.toString();
+   try{history.replaceState(null,'',location.pathname+(rest?'?'+rest:'')+location.hash);}catch(e){}
+   if(tok)consume(String(tok).trim());else open();
+  }
+ }catch(e){}
+},400);
+}catch(e){try{console.error('Advertiser area',e);}catch(x){}}
+})();
