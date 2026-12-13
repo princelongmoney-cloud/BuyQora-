@@ -6203,3 +6203,85 @@ setTimeout(function(){
 },400);
 }catch(e){try{console.error('Advertiser area',e);}catch(x){}}
 })();
+
+/* ===== My Badges & Membership (read-only page, opened from Settings) id: bqMyBadges ===== */
+(function(){
+try{
+const $=id=>document.getElementById(id);
+const esc=x=>String(x==null?'':x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+function addMonths(d,n){const x=new Date(d.getTime());const day=x.getDate();x.setMonth(x.getMonth()+n);if(x.getDate()!==day)x.setDate(0);return x;}
+function fmt(d){try{return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});}catch(e){return String(d);}}
+const REWARD=[[3,1],[6,2],[9,3],[12,3],[18,4],[24,4],[36,5],[48,6],[60,7]];
+const PKG={vip:'VIP Crown (yearly)',diamond:'Diamond (yearly)',bq_std:'Promoted',bq_prem:'Boost Premium'};
+const card=(h,b)=>'<div style="background:#fff;border-radius:14px;padding:14px 14px 12px;margin:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.08)"><div style="font-weight:bold;font-size:16px;margin-bottom:8px">'+h+'</div>'+b+'</div>';
+const note=t=>'<p style="margin:8px 0 0;font-size:13px;line-height:1.5;color:#666">'+t+'</p>';
+function close(){const o=$('bqMyBadgesScr');if(o)o.remove();}
+async function open(){
+ close();
+ const o=document.createElement('div');o.id='bqMyBadgesScr';
+ o.style.cssText='position:fixed;left:0;right:0;top:0;bottom:var(--bqnavh,72px);z-index:100003;background:#f2f4f3;overflow-y:auto;color:#222;font-family:inherit';
+ o.innerHTML='<div style="position:sticky;top:0;z-index:3;background:#0b6b3a;color:#fff;display:flex;align-items:center;gap:12px;padding:10px 12px"><button id="bqMbBack" style="flex:none;width:52px;height:52px;font-size:40px;line-height:1;font-weight:bold;background:rgba(255,255,255,.18);border:0;border-radius:14px;color:#fff;display:flex;align-items:center;justify-content:center;padding:0 0 4px">←</button><div style="font-size:19px;font-weight:bold">My badges &amp; membership</div></div><div id="bqMbBody"><p style="padding:20px;color:#666">Loading…</p></div>';
+ document.body.appendChild(o);
+ $('bqMbBack').onclick=close;
+ let html='';
+ try{
+  const s=await supabaseClient.auth.getSession();const session=s&&s.data&&s.data.session;
+  if(!session){$('bqMbBody').innerHTML='<p style="padding:20px">Please log in to see your badges.</p>';return;}
+  const uid=session.user.id;
+  let prof={};
+  try{const r=await supabaseClient.from('profiles').select('created_at,verification_status').eq('id',uid).maybeSingle();if(r.data)prof=r.data;}catch(e){}
+  const created=prof.created_at?new Date(prof.created_at):null;
+  const now=new Date();
+  /* 1. Star */
+  let star='';
+  if(created&&!isNaN(created)){
+   const L=window.bqStarLevel?window.bqStarLevel(prof.created_at):null;
+   const lv=(window.bqStarLevels||[]).slice().reverse();
+   let nxt=null;for(const x of lv){const dt=addMonths(created,x.m);if(now<dt){nxt=[x,dt];break;}}
+   star='<div style="display:flex;align-items:center;gap:10px">'+(L&&window.bqStarIconHTML?window.bqStarIconHTML(L,34):'')+'<div><b>'+(L?esc(L.name)+' — '+esc(L.title):'No Star badge yet')+'</b><div style="font-size:13px;color:#666">Member since '+esc(fmt(created))+'</div></div></div>'+
+    (nxt?note('Next: <b>'+esc(nxt[0].name)+'</b> ('+esc(nxt[0].txt)+') on '+esc(fmt(nxt[1]))+'.'):note('You have reached the highest Star level.'))+
+    note('The Star is free and automatic. It only shows how long your account has existed.');
+  }else star='<p style="margin:0">We could not read your join date right now.</p>';
+  html+=card('⭐ Star — membership time',star);
+  /* 2. Extra free listings */
+  let bonus=null;
+  try{const q=await supabaseClient.rpc('listing_bonus',{uid:uid});if(!q.error&&typeof q.data==='number')bonus=q.data;}catch(e){}
+  let rw='<div><b>'+(bonus===null?'Not available right now':bonus+' extra free listing'+(bonus===1?'':'s'))+'</b></div>';
+  if(created&&!isNaN(created)){
+   let nr=null;for(const r of REWARD){const dt=addMonths(created,r[0]);if(now<dt){nr=[r,dt];break;}}
+   rw+=nr?note('Next reward: <b>'+nr[0][1]+' extra free listing'+(nr[0][1]===1?'':'s')+' in total</b> at '+nr[0][0]+' months, on '+esc(fmt(nr[1]))+'.'):note('You have reached the highest reward.');
+  }
+  rw+=note('This is added to your 1 free listing. It is not a paid package and not verification.');
+  html+=card('🎁 Extra free listings',rw);
+  /* 3. Medal */
+  const vs=prof.verification_status||'none';
+  let md=vs==='verified'?'<b style="color:#0b6b3a">Verified ID</b> — your identity verification is approved.':vs==='pending'?'<b>Pending</b> — your verification is being reviewed.':'<b>Not verified</b>';
+  md+=note('The Medal is paid identity verification. It does not guarantee a seller is honest or safe.');
+  html+=card('🏅 Medal — Verified ID',md);
+  /* 4. Active promotions */
+  let pr='';
+  try{
+   const r=await supabaseClient.from('promotions').select('package_id,status,expires_at,listings(title)').eq('seller_id',uid).eq('status','active').order('expires_at',{ascending:true});
+   const rows=(r.data||[]).filter(x=>x.expires_at&&new Date(x.expires_at)>now);
+   if(r.error)throw r.error;
+   pr=rows.length?rows.map(x=>'<div style="padding:8px 0;border-top:1px solid #eef1ef"><b>'+esc(PKG[x.package_id]||x.package_id)+'</b><div style="font-size:13px;color:#666">'+esc((x.listings&&x.listings.title)||'Your listing')+' · until '+esc(fmt(new Date(x.expires_at)))+'</div></div>').join(''):'<p style="margin:0">You have no active promotions.</p>';
+  }catch(e){pr='<p style="margin:0">We could not load your promotions right now.</p>';}
+  pr+=note('A paid badge shows only while its promotion is active.');
+  html+=card('👑 Active promotions',pr);
+  html+='<div style="height:30px"></div>';
+ }catch(e){html='<p style="padding:20px">Something went wrong. Please try again.</p>';}
+ const b=$('bqMbBody');if(b)b.innerHTML=html;
+}
+window.bqOpenMyBadges=open;
+function addRow(){
+ const set=$('bqSetScr');if(!set||$('bqMyBadgesRow'))return;
+ const src=set.querySelector('[data-a="badges"]');if(!src)return;
+ const c=src.cloneNode(true);c.id='bqMyBadgesRow';c.setAttribute('data-a','mybadges');
+ c.innerHTML=c.innerHTML.replace('Understand our badges','My badges &amp; membership').replace('🏆','🎖️');
+ c.addEventListener('click',function(e){e.stopPropagation();e.preventDefault();open();});
+ src.parentNode.insertBefore(c,src);
+}
+new MutationObserver(addRow).observe(document.body,{childList:true,subtree:false});
+addRow();
+}catch(e){try{console.error('My badges page',e);}catch(x){}}
+})();
