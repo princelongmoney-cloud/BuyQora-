@@ -6258,6 +6258,19 @@ async function open(){
   let md=vs==='verified'?'<b style="color:#0b6b3a">Verified ID</b> — your identity verification is approved.':vs==='pending'?'<b>Pending</b> — your verification is being reviewed.':'<b>Not verified</b>';
   md+=note('The Medal is paid identity verification. It does not guarantee a seller is honest or safe.');
   html+=card('🏅 Medal — Verified ID',md);
+  /* 3b. Trust badge */
+  let tb='';
+  try{
+   const r=await supabaseClient.from('seller_ratings').select('avg_rating,review_count').eq('seller_id',uid).maybeSingle();
+   if(r.error)throw r.error;
+   const d=r.data;const n=d?Number(d.review_count)||0:0,a=d?Number(d.avg_rating)||0:0;
+   const T=window.bqTrustLevel?window.bqTrustLevel(a,n):null;
+   const N=window.bqTrustNext?window.bqTrustNext(a,n):null;
+   tb='<div style="display:flex;align-items:center;gap:10px">'+(T&&window.bqTrustIconHTML?window.bqTrustIconHTML(T,30):'')+'<div><b>'+(T?esc(T.name):'No trust badge yet')+'</b><div style="font-size:13px;color:#666">'+(n?n+' review'+(n===1?'':'s')+' · average '+a.toFixed(1):'No buyer reviews yet')+'</div></div></div>'+
+    (N?note('Next: <b>'+esc(N.name)+'</b> needs at least '+N.n+' reviews and an average of '+N.a.toFixed(1)+' or more.'):note('You have reached the highest trust level.'));
+  }catch(e){tb='<p style="margin:0">We could not load your ratings right now.</p>';}
+  tb+=note('Trust badges come from buyer ratings. They are free, automatic and cannot be bought.');
+  html+=card('🛡️ Trust badge — buyer ratings',tb);
   /* 4. Active promotions */
   let pr='';
   try{
@@ -6284,4 +6297,80 @@ function addRow(){
 new MutationObserver(addRow).observe(document.body,{childList:true,subtree:false});
 addRow();
 }catch(e){try{console.error('My badges page',e);}catch(x){}}
+})();
+
+/* ===== Trust badges from buyer ratings (free, automatic) id: bqTrust ===== */
+(function(){
+try{
+const esc=x=>String(x==null?'':x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const LV=[
+ {k:'trusted',name:'Trusted',n:3,a:4.0,c:'#1f9d6b',s:'#126b47'},
+ {k:'excellent',name:'Excellent',n:10,a:4.5,c:'#2f8cff',s:'#1459b3'},
+ {k:'toprated',name:'Top Rated',n:25,a:4.8,c:'#f2b01e',s:'#a56a00'}
+];
+window.bqTrustLevels=LV;
+window.bqTrustLevel=function(avg,count){
+ avg=Number(avg);count=Number(count);
+ if(!isFinite(avg)||!isFinite(count))return null;
+ let out=null;for(const L of LV){if(count>=L.n&&avg>=L.a)out=L;}
+ return out;
+};
+window.bqTrustNext=function(avg,count){
+ const cur=window.bqTrustLevel(avg,count);
+ for(const L of LV){if(!cur||LV.indexOf(L)>LV.indexOf(cur))return L;}
+ return null;
+};
+function icon(L,sz){
+ return '<svg width="'+sz+'" height="'+sz+'" viewBox="0 0 24 24" aria-hidden="true" style="flex:none"><path d="M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z" fill="'+L.c+'" stroke="'+L.s+'" stroke-width="1.5" stroke-linejoin="round"/><path d="M8.2 12.2l2.6 2.6 5-5.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+window.bqTrustIconHTML=icon;
+function chip(L,avg,count){
+ return '<span class="bqTrustChip" role="button" tabindex="0" aria-label="'+esc(L.name)+' — tap for details" data-k="'+L.k+'" data-a="'+esc(avg)+'" data-n="'+esc(count)+'" style="display:inline-flex;align-items:center;gap:6px;background:rgba(128,128,128,.2);border-radius:10px;padding:5px 11px;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer">'+icon(L,16)+esc(L.name)+'</span>';
+}
+function close(){const o=document.getElementById('bqTrustOv');if(o)o.remove();}
+function open(k,avg,count){
+ const L=LV.find(x=>x.k===k);if(!L)return;
+ close();
+ const o=document.createElement('div');o.id='bqTrustOv';
+ o.style.cssText='position:fixed;inset:0;z-index:100004;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px';
+ const a=Number(avg),n=Number(count);
+ o.innerHTML='<div style="background:#fff;color:#222;border-radius:18px;max-width:420px;width:100%;padding:22px 20px;text-align:center"><div style="display:flex;justify-content:center">'+icon(L,56)+'</div><div style="font-weight:bold;font-size:20px;margin-top:8px">'+esc(L.name)+'</div><div style="color:#0b6b3a;font-weight:bold;margin-top:2px">Trust badge from buyer ratings</div><p style="margin:12px 0 8px;line-height:1.5">This seller has received good ratings from buyers on BuyQora.</p><p style="margin:0 0 10px;line-height:1.55;font-size:14px;text-align:left"><b>Why this seller has it:</b> '+(isFinite(n)?n:'')+' buyer reviews with an average of '+(isFinite(a)?a.toFixed(1):'')+' stars (needs at least '+L.n+' reviews and '+L.a.toFixed(1)+' or more).<br><b>Paid or earned:</b> earned automatically from reviews. It cannot be bought.<br><b>Active now:</b> it shows while the ratings meet the level and can change when new reviews arrive.<br><b>What it does not mean:</b> it does not confirm identity, and it does not guarantee honesty or a safe transaction.</p><p style="margin:0 0 14px;line-height:1.45;font-size:13px;color:#555">Ratings are opinions of other buyers. Always check listing details and take normal care before paying.</p><button id="bqTrustX" style="width:100%;padding:12px;border:0;border-radius:12px;background:#0b6b3a;color:#fff;font-size:16px;font-weight:bold">Close</button></div>';
+ o.onclick=e=>{if(e.target===o||e.target.id==='bqTrustX')close();};
+ document.body.appendChild(o);
+}
+document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('.bqTrustChip');if(c){e.preventDefault();e.stopPropagation();open(c.dataset.k,c.dataset.a,c.dataset.n);}},true);
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('bqTrustChip')){e.preventDefault();open(e.target.dataset.k,e.target.dataset.a,e.target.dataset.n);}});
+/* seller card on an opened listing: add the chip after the other chips */
+let busy=false;
+async function run(){
+ if(busy)return;
+ const card=document.querySelector('#detailContent .bq-seller');
+ if(!card)return;
+ const l=window.currentDetailListing;if(!l||!l.seller_id)return;
+ const sig=String(l.seller_id);
+ if(card.getAttribute('data-bqtrust')===sig)return;
+ const holder=card.querySelector('.bq-sinfo > div');if(!holder)return;
+ card.setAttribute('data-bqtrust',sig);
+ busy=true;
+ try{
+  const r=await supabaseClient.from('seller_ratings').select('avg_rating,review_count').eq('seller_id',l.seller_id).maybeSingle();
+  const d=r&&r.data;
+  const L=d?window.bqTrustLevel(d.avg_rating,d.review_count):null;
+  if(L&&card.isConnected&&String(window.currentDetailListing&&window.currentDetailListing.seller_id)===sig&&!card.querySelector('.bqTrustChip'))holder.insertAdjacentHTML('beforeend',chip(L,d.avg_rating,d.review_count));
+ }catch(e){}
+ busy=false;
+}
+setInterval(run,800);
+/* text in "Understand our badges" */
+if(window.bqBadgesHTML){
+ let h=window.bqBadgesHTML;
+ const mark='<h4 style="margin:14px 0 4px">🔒 Our Commitment to Transparency</h4>';
+ const rows=LV.map(x=>'<li style="list-style:none;margin:0 0 8px -18px;display:flex;align-items:center;gap:10px">'+icon(x,24)+'<span><b>'+x.name+'</b> — at least '+x.n+' reviews and an average of '+x.a.toFixed(1)+' or more</span></li>').join('');
+ const sec='<h4 style="margin:14px 0 4px">🛡️ 6. Trust Badges — Buyer Ratings</h4><p>Trust badges show how buyers have rated a seller. They are free and automatic, and sellers cannot buy or edit them. Only the highest level the seller qualifies for is shown.</p><p><b>Levels:</b></p><ul style="margin:0 0 6px 18px;padding:0">'+rows+'</ul><p><b>Important:</b> A trust badge reflects buyer reviews only. It is not proof of identity, and it does not guarantee honesty or a risk-free transaction. The badge can change when new reviews arrive.</p>';
+ if(h.indexOf(mark)>-1)h=h.replace(mark,sec+mark);
+ const rewLi='<li>🎁 Membership reward: Extra free listings for long-term members. Free and automatic.</li>';
+ if(h.indexOf(rewLi)>-1)h=h.replace(rewLi,rewLi+'<li>🛡️ Trust badges: Free recognition from buyer ratings (Trusted, Excellent, Top Rated).</li>');
+ window.bqBadgesHTML=h;
+}
+}catch(e){try{console.error('Trust badges',e);}catch(x){}}
 })();
