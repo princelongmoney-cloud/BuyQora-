@@ -6374,3 +6374,46 @@ if(window.bqBadgesHTML){
 }
 }catch(e){try{console.error('Trust badges',e);}catch(x){}}
 })();
+
+/* ===== Admin: Price history (read only, under Category prices) id: bqPriceHist ===== */
+(function(){
+try{
+const $=id=>document.getElementById(id);
+const esc=x=>String(x==null?'':x).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const money=v=>(v==null||v==='')?'—':'₦'+Number(v).toLocaleString('en-NG');
+function when(s){try{return new Date(s).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});}catch(e){return String(s||'');}}
+function kindName(k){k=String(k||'');return k==='standard'?'Promoted':/prem/i.test(k)?'Boost Premium':k;}
+const LIMIT=50;
+async function load(){
+ const body=$('bqPhBody');if(!body)return;
+ body.innerHTML='<p style="color:#666;font-size:13px">Loading…</p>';
+ try{
+  const r=await supabaseClient.from('promo_price_history').select('id,group_key,kind,days,old_price,new_price,old_active,new_active,changed_by,changed_at').order('changed_at',{ascending:false}).order('id',{ascending:false}).limit(LIMIT+1);
+  if(r.error)throw r.error;
+  let rows=r.data||[];const more=rows.length>LIMIT;if(more)rows=rows.slice(0,LIMIT);
+  if(!rows.length){body.innerHTML='<p style="font-size:13px;color:#666">No price changes recorded yet.</p>';return;}
+  const labels={};
+  try{const g=await supabaseClient.from('promo_price_groups').select('group_key,label');(g.data||[]).forEach(x=>{labels[x.group_key]=x.label;});}catch(e){}
+  const names={};
+  const ids=[...new Set(rows.map(x=>x.changed_by).filter(Boolean))];
+  if(ids.length){try{const p=await supabaseClient.from('profiles').select('id,business_name,full_name').in('id',ids);(p.data||[]).forEach(x=>{names[x.id]=x.business_name||x.full_name||'';});}catch(e){}}
+  body.innerHTML=rows.map(x=>{
+   const parts=[];
+   if(x.old_price==null)parts.push('price set to <b>'+money(x.new_price)+'</b>');
+   else if(Number(x.old_price)!==Number(x.new_price))parts.push('price <b>'+money(x.old_price)+' → '+money(x.new_price)+'</b>');
+   if(x.old_active!=null&&x.old_active!==x.new_active)parts.push('sale <b>'+(x.old_active?'On':'Off')+' → '+(x.new_active?'On':'Off')+'</b>');
+   if(!parts.length)parts.push('saved with no change');
+   const who=x.changed_by?(names[x.changed_by]||'Admin'):'System';
+   return '<div style="padding:8px 0;border-top:1px solid #eef1ef;font-size:13.5px;line-height:1.45"><b>'+esc(labels[x.group_key]||x.group_key)+'</b> · '+esc(kindName(x.kind))+' · '+esc(x.days)+' days<div>'+parts.join(' · ')+'</div><div style="color:#666;font-size:12.5px">'+esc(when(x.changed_at))+' · by '+esc(who)+'</div></div>';
+  }).join('')+(more?'<p style="font-size:12.5px;color:#666;margin:8px 0 0">Showing the latest '+LIMIT+' changes.</p>':'');
+ }catch(e){body.innerHTML='<p style="font-size:13px;color:#c0392b">Could not load the price history.</p>';}
+}
+function setup(){
+ const cp=$('bqCatPrices');
+ if(!cp||$('bqPriceHist'))return;
+ cp.insertAdjacentHTML('afterend','<details id="bqPriceHist" style="margin:8px 0"><summary style="cursor:pointer;font-weight:bold;color:#0277bd;padding:6px 0">📜 Price history (who changed what)</summary><p style="font-size:12.5px;color:#666;margin:6px 0">Every change to a category price is recorded here. This list is read only.</p><div id="bqPhBody"></div></details>');
+ $('bqPriceHist').addEventListener('toggle',()=>{if($('bqPriceHist').open)load();});
+}
+const t=setInterval(()=>{setup();if($('bqPriceHist'))clearInterval(t);},1000);
+}catch(e){try{console.error('Price history',e);}catch(x){}}
+})();
