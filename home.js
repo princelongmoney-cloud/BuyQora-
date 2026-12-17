@@ -6003,6 +6003,7 @@ async function load(){
 async function save(){
  const b=$('bqCpSave'),msg=$('bqCpMsg');b.disabled=true;msg.style.color='#666';msg.textContent='Saving...';
  const rows=[...document.querySelectorAll('#bqCpBody .bqCpRow')];
+ const note=($('bqCpNote')?$('bqCpNote').value:'').trim().slice(0,300);
  let n=0;
  for(const rw of rows){
   const inp=rw.querySelector('input[data-g]'),cb=rw.querySelector('input[data-oa]');
@@ -6010,18 +6011,18 @@ async function save(){
   if(isNaN(v)||v<0){msg.style.color='#c0392b';msg.textContent='Enter valid prices.';b.disabled=false;return;}
   const act=cb.checked;
   if(String(v)===String(Number(inp.dataset.op))&&(act?1:0)===Number(cb.dataset.oa))continue;
-  const{data,error}=await supabaseClient.rpc('admin_set_promo_price',{p_group:inp.dataset.g,p_kind:inp.dataset.k,p_days:parseInt(inp.dataset.d,10),p_price:v,p_active:act});
+  const{data,error}=await supabaseClient.rpc('admin_set_promo_price_note',{p_group:inp.dataset.g,p_kind:inp.dataset.k,p_days:parseInt(inp.dataset.d,10),p_price:v,p_active:act,p_note:note});
   if(error||(data&&data.ok===false)){msg.style.color='#c0392b';msg.textContent='Could not save: '+(error?error.message:(data.message||data.error||'refused'));b.disabled=false;return;}
   n++;
  }
- b.disabled=false;msg.style.color='#2e7d32';msg.textContent=n?('Saved '+n+' price'+(n>1?'s':'')+'. New requests use them.'):'Nothing changed.';
+ b.disabled=false;if(n&&$('bqCpNote'))$('bqCpNote').value='';msg.style.color='#2e7d32';msg.textContent=n?('Saved '+n+' price'+(n>1?'s':'')+'. New requests use them.'):'Nothing changed.';
  load();
 }
 function setup(){
  const pk=$('aprPk');
  if(!pk||$('bqCatPrices'))return;
  const det=pk.closest('details');if(!det)return;
- det.insertAdjacentHTML('afterend','<details id="bqCatPrices" style="margin:8px 0"><summary style="cursor:pointer;font-weight:bold;color:#0277bd;padding:6px 0">💰 Category prices (Promoted and Boost Premium)</summary><p style="font-size:12.5px;color:#666;margin:6px 0">Price depends on the listing category and the days. Untick "On" to stop selling a price.</p><div id="bqCpBody"></div><button class="button" id="bqCpSave">Save category prices</button><p id="bqCpMsg" style="font-size:13px;margin-top:6px"></p></details>');
+ det.insertAdjacentHTML('afterend','<details id="bqCatPrices" style="margin:8px 0"><summary style="cursor:pointer;font-weight:bold;color:#0277bd;padding:6px 0">💰 Category prices (Promoted and Boost Premium)</summary><p style="font-size:12.5px;color:#666;margin:6px 0">Price depends on the listing category and the days. Untick "On" to stop selling a price.</p><div id="bqCpBody"></div><label style="font-size:13px;display:block;margin-top:10px">Reason for this change (optional)</label><input id="bqCpNote" maxlength="300" placeholder="e.g. Christmas price review" style="width:100%;margin:4px 0 10px;padding:10px;border-radius:10px;border:1px solid #ccc;font-size:15px"><button class="button" id="bqCpSave">Save category prices</button><p id="bqCpMsg" style="font-size:13px;margin-top:6px"></p></details>');
  $('bqCatPrices').addEventListener('toggle',()=>{if($('bqCatPrices').open)load();});
  $('bqCpSave').onclick=save;
  /* the old per-7-days rows for the two category-priced packages do not apply: hide them */
@@ -6409,7 +6410,7 @@ async function load(){
  const body=$('bqPhBody');if(!body)return;
  body.innerHTML='<p style="color:#666;font-size:13px">Loading…</p>';
  try{
-  const r=await supabaseClient.from('promo_price_history').select('id,group_key,kind,days,old_price,new_price,old_active,new_active,changed_by,changed_at').order('changed_at',{ascending:false}).order('id',{ascending:false}).limit(LIMIT+1);
+  const r=await supabaseClient.from('promo_price_history').select('id,group_key,kind,days,old_price,new_price,old_active,new_active,changed_by,changed_at,note').order('changed_at',{ascending:false}).order('id',{ascending:false}).limit(LIMIT+1);
   if(r.error)throw r.error;
   let rows=r.data||[];const more=rows.length>LIMIT;if(more)rows=rows.slice(0,LIMIT);
   if(!rows.length){body.innerHTML='<p style="font-size:13px;color:#666">No price changes recorded yet.</p>';return;}
@@ -6425,7 +6426,7 @@ async function load(){
    if(x.old_active!=null&&x.old_active!==x.new_active)parts.push('sale <b>'+(x.old_active?'On':'Off')+' → '+(x.new_active?'On':'Off')+'</b>');
    if(!parts.length)parts.push('saved with no change');
    const who=x.changed_by?(names[x.changed_by]||'Admin'):'System';
-   return '<div style="padding:8px 0;border-top:1px solid #eef1ef;font-size:13.5px;line-height:1.45"><b>'+esc(labels[x.group_key]||x.group_key)+'</b> · '+esc(kindName(x.kind))+' · '+esc(x.days)+' days<div>'+parts.join(' · ')+'</div><div style="color:#666;font-size:12.5px">'+esc(when(x.changed_at))+' · by '+esc(who)+'</div></div>';
+   return '<div style="padding:8px 0;border-top:1px solid #eef1ef;font-size:13.5px;line-height:1.45"><b>'+esc(labels[x.group_key]||x.group_key)+'</b> · '+esc(kindName(x.kind))+' · '+esc(x.days)+' days<div>'+parts.join(' · ')+'</div><div style="color:#666;font-size:12.5px">'+esc(when(x.changed_at))+' · by '+esc(who)+'</div>'+(x.note?'<div style="font-size:12.5px;margin-top:2px">📝 '+esc(x.note)+'</div>':'')+'</div>';
   }).join('')+(more?'<p style="font-size:12.5px;color:#666;margin:8px 0 0">Showing the latest '+LIMIT+' changes.</p>':'');
  }catch(e){body.innerHTML='<p style="font-size:13px;color:#c0392b">Could not load the price history.</p>';}
 }
